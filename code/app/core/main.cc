@@ -28,6 +28,8 @@
 #include <wh/utils/utf8.hh>
 #include <wh/wormnet/game_list.hh>
 
+#include <exception>
+
 #include <spdlog/cfg/env.h>
 #include <spdlog/spdlog.h>
 
@@ -220,40 +222,47 @@ int main(int argc, char* argv[]) {
             wh::network::Endpoint{.address = wh::network::BROADCAST, .port = wh::protocol::lan::DISCOVERY_PORT},
         .game_at = {.address = wh::network::ANY_ADDRESS, .port = wh::protocol::lan::DEFAULT_GAME_PORT},
         .country = wh::sdl::preferred_country()};
-    auto app = wh::app::App::create({.settings = settings,
-                                     .game_folder = game_folder,
-                                     .match = load_match(command_line->replay, game_folder, settings.controls.bindings),
-                                     .first_run = first,
-                                     .wormnet = std::move(wormnet_options),
-                                     .hosting = std::move(hosting)});
-    if (!app) {
-        return fail(app.error());
-    }
+    // A throw anywhere in the run — a label table indexed past its end,
+    // say — is an internal error to show, not an abort before the dialog:
+    // fail() logs it and puts the message up as any other failure.
+    try {
+        auto app = wh::app::App::create({.settings = settings,
+                                         .game_folder = game_folder,
+                                         .match = load_match(command_line->replay, game_folder, settings.controls.bindings),
+                                         .first_run = first,
+                                         .wormnet = std::move(wormnet_options),
+                                         .hosting = std::move(hosting)});
+        if (!app) {
+            return fail(app.error());
+        }
 
-    while (app->running()) {
-        app->handle_events();
-        if (app->take_settings_changed() && settings_file) {
+        while (app->running()) {
+            app->handle_events();
+            if (app->take_settings_changed() && settings_file) {
+                save_settings(app->settings(), *settings_file);
+            }
+
+            app->advance(wh::sdl::ticks());
+            if (auto drawn = app->draw(); !drawn) {
+                return fail(drawn.error());
+            }
+
+            if (const auto next = app->next_frame_ns(wh::sdl::ticks_ns())) {
+                wh::sdl::sleep_until_ns(*next);
+            }
+        }
+
+        if (settings_file) {
             save_settings(app->settings(), *settings_file);
         }
 
-        app->advance(wh::sdl::ticks());
-        if (auto drawn = app->draw(); !drawn) {
-            return fail(drawn.error());
+        if (const auto& failure = app->failure()) {
+            return fail(*failure);
         }
 
-        if (const auto next = app->next_frame_ns(wh::sdl::ticks_ns())) {
-            wh::sdl::sleep_until_ns(*next);
-        }
+        spdlog::info("stopped");
+        return 0;
+    } catch (const std::exception& error) {
+        return fail(std::format("internal error: {}", error.what()));
     }
-
-    if (settings_file) {
-        save_settings(app->settings(), *settings_file);
-    }
-
-    if (const auto& failure = app->failure()) {
-        return fail(*failure);
-    }
-
-    spdlog::info("stopped");
-    return 0;
 }

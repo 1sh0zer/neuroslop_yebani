@@ -573,8 +573,10 @@ std::string control_label(Control control) {
         return std::string(PAD_BUTTON_LABELS.at(control.code()));
     case ControlKind::GAMEPAD_AXIS_NEGATIVE:
         return std::string(PAD_AXIS_LABELS.at(control.code())[0]);
-    default:  // GAMEPAD_AXIS_POSITIVE
+    case ControlKind::GAMEPAD_AXIS_POSITIVE:
         return std::string(PAD_AXIS_LABELS.at(control.code())[1]);
+    default:  // TOUCH_BUTTON, and anything unlisted: its name as written
+        return spaced(controls::control_name(control));
     }
 }
 

@@ -305,6 +305,14 @@ TEST_CASE("a controls row names its keys and buttons as the page shows them", "[
     CHECK(control_label(Control::axis(GamepadAxis::LEFT_X, false)) == "Left stick left");
     CHECK(control_label(Control::axis(GamepadAxis::LEFT_Y, true)) == "Left stick down");
     CHECK(control_label(Control::axis(GamepadAxis::RIGHT_TRIGGER, true)) == "RT");
+    // A touch button is named as written, never as a gamepad axis: the
+    // settings model builds every row's labels at start-up, touch
+    // bindings included.
+    CHECK(control_label(wh::controls::TouchButton::FIRE) == "Touch.Fire");
+    CHECK(control_label(wh::controls::TouchButton::SETTING_NEXT) == "Touch.Setting Next");
+    for (std::size_t index = 0; index < wh::controls::TOUCH_BUTTON_COUNT; ++index) {
+        CHECK_FALSE(control_label(static_cast<wh::controls::TouchButton>(index)).empty());
+    }
 }
 
 TEST_CASE("a replay's row takes a key the match keeps for its weapons, and the match's rows still don't", "[app]") {
