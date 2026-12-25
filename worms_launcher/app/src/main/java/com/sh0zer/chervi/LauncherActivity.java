@@ -24,6 +24,10 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
+import android.system.Os;
+
+import java.io.File;
+
 import org.libsdl.app.SDLActivity;
 
 public class LauncherActivity extends Activity {
@@ -35,6 +39,35 @@ public class LauncherActivity extends Activity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        // ANGLE beside the game (scripts/fetch_angle.sh): a device with no
+        // built-in ANGLE gets ours for every GLES consumer — SDL's GL loader
+        // (SDL_VIDEO_*_DRIVER) and the system EGL stub (ANDROID_*_LIB) read
+        // these env vars. Only when the bundled libraries actually load from
+        // this APK (extracted lib dir; see the manifest): on any failure the
+        // device's own drivers stand, untouched. This feeds the GL layer
+        // only — the game's GPU device stays Vulkan, and a device with no
+        // Vulkan still stops at the game's own dialog.
+        try {
+            String libDir = getApplicationInfo().nativeLibraryDir;
+            File egl = new File(libDir, "libEGL_angle.so");
+            File gles = new File(libDir, "libGLESv2_angle.so");
+            if (egl.exists() && gles.exists()) {
+                System.loadLibrary("EGL_angle");
+                System.loadLibrary("GLESv2_angle");
+                Os.setenv("ANDROID_EGL_LIB", egl.getAbsolutePath(), true);
+                Os.setenv("ANDROID_GLESv2_LIB", gles.getAbsolutePath(), true);
+                File gles1 = new File(libDir, "libGLESv1_CM_angle.so");
+                if (gles1.exists()) {
+                    Os.setenv("ANDROID_GLESv1_LIB", gles1.getAbsolutePath(), true);
+                }
+                Os.setenv("SDL_VIDEO_EGL_DRIVER", egl.getAbsolutePath(), true);
+                Os.setenv("SDL_VIDEO_GL_DRIVER", gles.getAbsolutePath(), true);
+                Os.setenv("ANGLE_DEFAULT_PLATFORM", "vulkan", true);
+            }
+        } catch (Throwable ignored) {
+            // No usable bundled ANGLE: the device's drivers carry on.
+        }
 
         // LAN games are found by multicast, which Wi-Fi drops without the
         // lock: hold it from here until this activity goes, which covers

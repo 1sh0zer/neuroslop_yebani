@@ -398,6 +398,16 @@ SDL шлёт настоящие mouse-события (не finger) — расп�
   `PackageManager.hasSystemFeature(FEATURE_VULKAN)` и показать человеческий
   диалог «нужен Vulkan» вместо чёрного экрана. Полный GLES-fallback —
   отдельный эпик после MVP, не планировать сейчас.
+  **Уточнение (реализовано):** ANGLE рядом с игрой — `scripts/fetch_angle.sh`
+  кладёт `libEGL_angle.so`/`libGLESv2_angle.so` (arm64, официальный CIPD
+  `angle/android-arm64`) в jniLibs лаунчера, `LauncherActivity` при успешной
+  загрузке этих либ выставляет `ANDROID_*_LIB`/`SDL_VIDEO_*_DRIVER`/
+  `ANGLE_DEFAULT_PLATFORM=vulkan`, манифест просит `extractNativeLibs`
+  (+ `prefer_angle` для Android 17+). Это оживляет только GL-слой:
+  GPU-устройство игры по-прежнему Vulkan (у SDL_GPU нет ANGLE-драйвера, а
+  Android loader игнорирует per-app Vulkan ICD, включая `VK_ICD_FILENAMES`),
+  поэтому на устройстве без Vulkan игра всё равно остановится на диалоге
+  выше. Заготовка под GLES-презентер, не фикс.
 - **Р-2. Эффекты по умолчанию.** Первый запуск на телефоне: `MatchLook`
   по умолчанию включает drop shadow + lighting + particles + bloom
   (`match_look.hh`). Для Android-первого-запуска (нет `settings.toml`)

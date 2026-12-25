@@ -49,6 +49,13 @@ cp -a code/app/core/pages/. "$ASSETS/pages/"
 cp -a code/app/rmlui/pages/. "$ASSETS/pages/"
 cp -a code/app/core/fonts/. "$ASSETS/fonts/"
 
+# ANGLE beside the game for devices with none built in (scripts/fetch_angle.sh):
+# fetched only when missing, and never fatal — without it the device's own
+# drivers carry the GL layer. WORMHEAD_NO_ANGLE=1 skips the fetch entirely.
+if [ -z "${WORMHEAD_NO_ANGLE:-}" ] && [ ! -f "$JNILIBS/libEGL_angle.so" ]; then
+    scripts/fetch_angle.sh || echo "warning: ANGLE not fetched; continuing with device drivers only" >&2
+fi
+
 if [ ! -f "$LAUNCHER/app/build.gradle" ]; then
     echo "$LAUNCHER/app/build.gradle is missing; gradle cannot build the app" >&2
     exit 1
