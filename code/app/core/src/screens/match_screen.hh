@@ -143,7 +143,8 @@ public:
     [[nodiscard]] std::optional<std::string> fallback_reason() const { return picture_.fallback_reason(); }
 
 private:
-    MatchScreen(game::Match&& match, WorldPicture&& picture, WorldPicture&& hud, gpu::ZoomCanvas&& canvas,
+    MatchScreen(game::Match&& match, WorldPicture&& picture, WorldPicture&& hud,
+                std::optional<gpu::ZoomCanvas>&& canvas,
                 std::optional<renderer::gpu::DropShadow> shadow, std::optional<renderer::gpu::Lighting> lighting,
                 std::optional<renderer::gpu::Particles> particles, std::optional<renderer::gpu::Bloom> bloom,
                 const sdl::PixelSize& screen);
@@ -169,7 +170,8 @@ private:
     // the world's picture.
     WorldPicture hud_;
     // The world zoomed, drawn larger before it is spread over the screen.
-    gpu::ZoomCanvas canvas_;
+    // None in software rendering, where the CPU backend never zooms.
+    std::optional<gpu::ZoomCanvas> canvas_;
     std::optional<renderer::gpu::DropShadow> shadow_;
     std::optional<renderer::gpu::Lighting> lighting_;
     std::optional<renderer::gpu::Particles> particles_;

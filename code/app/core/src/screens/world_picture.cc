@@ -5,6 +5,7 @@
 #include <wh/gpu/cpu_picture.hh>
 #include <wh/gpu/gpu_renderer.hh>
 #include <wh/gpu/presenter.hh>
+#include <wh/gpu/software_presenter.hh>
 #include <wh/renderer/gpu/effects.hh>
 #include <wh/renderer/gpu/frame_ops.hh>
 #include <wh/renderer/palette/palette.hh>
@@ -38,9 +39,20 @@ WorldPicture::WorldPicture(Target&& target, gpu::Presenter&& presenter)
     : target_(std::move(target))
     , presenter_(std::move(presenter)) {}
 
+WorldPicture::WorldPicture(sdl::PixelSize size, std::optional<std::uint8_t> clear) : size_(size), clear_(clear) {}
+
 std::expected<WorldPicture, std::string> WorldPicture::create(const sdl::GpuDevice& device, SDL_GPUTextureFormat format,
                                                               const sdl::PixelSize& size, game::DrawBackend backend,
                                                               std::optional<std::uint8_t> clear) {
+    // No device: the run renders in software, and so does its pictures.
+    if (!device.get()) {
+        if (backend == game::DrawBackend::SDL) {
+            spdlog::warn("no GPU device: a picture is drawn by the CPU in software rendering");
+        }
+
+        return create_software(size, clear);
+    }
+
     auto target = make_target(device, backend, size);
     if (!target) {
         return std::unexpected(std::move(target.error()));
@@ -54,9 +66,22 @@ std::expected<WorldPicture, std::string> WorldPicture::create(const sdl::GpuDevi
     return WorldPicture(std::move(*target), std::move(*presenter));
 }
 
+std::expected<WorldPicture, std::string> WorldPicture::create_software(const sdl::PixelSize& size,
+                                                                       std::optional<std::uint8_t> clear) {
+    if (size.width <= 0 || size.height <= 0) {
+        return std::unexpected("a software picture of no size");
+    }
+
+    return WorldPicture(size, clear);
+}
+
 std::expected<WorldPicture::Target, std::string> WorldPicture::make_target(const sdl::GpuDevice& device,
                                                                            game::DrawBackend backend,
                                                                            const sdl::PixelSize& size) {
+    if (!device.get()) {
+        return std::unexpected("no GPU device");
+    }
+
     if (backend == game::DrawBackend::CPU) {
         auto picture = gpu::CPUPicture::create(device, size.width, size.height);
         if (!picture) {
@@ -75,15 +100,31 @@ std::expected<WorldPicture::Target, std::string> WorldPicture::make_target(const
 }
 
 game::DrawBackend WorldPicture::backend() const {
-    return std::holds_alternative<gpu::CPUPicture>(target_) ? game::DrawBackend::CPU : game::DrawBackend::SDL;
+    return std::holds_alternative<gpu::GPURenderer>(target_) ? game::DrawBackend::SDL : game::DrawBackend::CPU;
 }
 
 std::int32_t WorldPicture::width() const {
-    return std::visit([](const auto& target) { return target.width(); }, target_);
+    if (const auto* renderer = std::get_if<gpu::GPURenderer>(&target_)) {
+        return renderer->width();
+    }
+
+    if (const auto* picture = std::get_if<gpu::CPUPicture>(&target_)) {
+        return picture->width();
+    }
+
+    return size_.width;
 }
 
 std::int32_t WorldPicture::height() const {
-    return std::visit([](const auto& target) { return target.height(); }, target_);
+    if (const auto* renderer = std::get_if<gpu::GPURenderer>(&target_)) {
+        return renderer->height();
+    }
+
+    if (const auto* picture = std::get_if<gpu::CPUPicture>(&target_)) {
+        return picture->height();
+    }
+
+    return size_.height;
 }
 
 bool WorldPicture::use(const sdl::GpuDevice& device, game::DrawBackend backend, std::string_view world) {
@@ -122,6 +163,12 @@ bool WorldPicture::use_all(const sdl::GpuDevice& device, game::DrawBackend backe
 }
 
 bool WorldPicture::fit(const sdl::GpuDevice& device, const sdl::PixelSize& size, std::string_view world) {
+    if (std::holds_alternative<std::monostate>(target_)) {
+        const bool changed = size.width != size_.width || size.height != size_.height;
+        size_ = size;
+        return changed;
+    }
+
     const bool same = size.width == width() && size.height == height();
     const bool refused = refused_ && refused_->width == size.width && refused_->height == size.height;
     if (same || refused) {
@@ -130,8 +177,8 @@ bool WorldPicture::fit(const sdl::GpuDevice& device, const sdl::PixelSize& size,
 
     auto target = make_target(device, backend(), size);
     if (!target) {
-        spdlog::warn("{} isn't drawn at {} by {}, so it stays at {} by {}: {}", world, size.width, size.height, width(),
-                     height(), target.error());
+        spdlog::warn("{} isn't drawn at {} by {}, so it stays at {} by {}: {}", world, size.width, size.height,
+                     width(), height(), target.error());
         refused_ = size;
         return false;
     }
@@ -142,14 +189,19 @@ bool WorldPicture::fit(const sdl::GpuDevice& device, const sdl::PixelSize& size,
 }
 
 void WorldPicture::resize(const sdl::GpuDevice& device, const sdl::PixelSize& size, std::string_view world) {
+    if (std::holds_alternative<std::monostate>(target_)) {
+        size_ = size;
+        return;
+    }
+
     const bool refused = refused_ && refused_->width == size.width && refused_->height == size.height;
     if (refused) {
         return;
     }
 
     if (auto resized = resized_target(device, size); !resized) {
-        spdlog::warn("{} isn't drawn at {} by {}, so it stays at {} by {}: {}", world, size.width, size.height, width(),
-                     height(), resized.error());
+        spdlog::warn("{} isn't drawn at {} by {}, so it stays at {} by {}: {}", world, size.width, size.height,
+                     width(), height(), resized.error());
         refused_ = size;
         return;
     }
@@ -180,6 +232,15 @@ std::expected<void, std::string> WorldPicture::draw(const sdl::CommandBuffer& co
                                                     const sdl::SwapchainTexture& screen,
                                                     const renderer::ClipRect& place, const game::WorldPixels& drawn,
                                                     const renderer::Palette& palette, const WorldEffects& effects) {
+    if (commands.is_software()) {
+        if (std::get_if<renderer::gpu::FrameOps>(&drawn) != nullptr) {
+            return std::unexpected("the GPU's frame has no GPU to draw it in software rendering");
+        }
+
+        const renderer::IndexedSurface& pixels = std::get<std::reference_wrapper<const renderer::IndexedSurface>>(drawn);
+        return gpu::software_blit(commands.software_target(), pixels, palette, place, clear_);
+    }
+
     if (const auto* ops = std::get_if<renderer::gpu::FrameOps>(&drawn)) {
         auto* renderer = std::get_if<gpu::GPURenderer>(&target_);
         if (renderer == nullptr) {
@@ -195,7 +256,7 @@ std::expected<void, std::string> WorldPicture::draw(const sdl::CommandBuffer& co
                                          .particles = effects.particles,
                                          .bloom = effects.bloom};
         const gpu::FrameEffects frame_effects{.style = style, .inputs = effects.inputs};
-        return presenter_.draw(commands.get(), screen, place, *renderer, palette, frame_effects);
+        return presenter_->draw(commands.get(), screen, place, *renderer, palette, frame_effects);
     }
 
     auto* picture = std::get_if<gpu::CPUPicture>(&target_);
@@ -208,7 +269,7 @@ std::expected<void, std::string> WorldPicture::draw(const sdl::CommandBuffer& co
         return std::unexpected(std::move(copied.error()));
     }
 
-    return presenter_.draw(commands.get(), screen, place, *picture, palette);
+    return presenter_->draw(commands.get(), screen, place, *picture, palette);
 }
 
 }  // namespace wh::app

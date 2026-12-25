@@ -10,6 +10,7 @@ add_library(wh-app-gpu STATIC
     include/wh/gpu/lens.hh
     include/wh/gpu/presenter.hh
     include/wh/gpu/screen_picture.hh
+    include/wh/gpu/software_presenter.hh
     include/wh/gpu/zoom_canvas.hh
     src/cpu_picture.cc
     src/gpu_renderer.cc
@@ -20,6 +21,7 @@ add_library(wh-app-gpu STATIC
     src/pipelines.hh
     src/presenter.cc
     src/screen_picture.cc
+    src/software_presenter.cc
     src/shader_code.cc
     src/shader_code.hh
     src/under_copies.cc

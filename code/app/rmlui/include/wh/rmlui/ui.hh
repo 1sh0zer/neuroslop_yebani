@@ -9,6 +9,7 @@
 #include <wh/rmlui/shown_text.hh>
 #include <wh/sdl/gpu/frame.hh>
 #include <wh/sdl/gpu/gpu.hh>
+#include <wh/sdl/window/window.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 
@@ -19,6 +20,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+struct SDL_Renderer;
 
 namespace wh::rmlui {
 
@@ -34,6 +37,13 @@ public:
     // window must be claimed for the device first.
     [[nodiscard]] static std::expected<UI, std::string> create(const sdl::GpuDevice& device,
                                                                const sdl::Swapchain& swapchain);
+
+    // The same over a software SDL_Renderer (`renderer`, on `window`), at
+    // `size` pixels: for a run with no GPU device, whose software presenter
+    // owns the renderer.
+    [[nodiscard]] static std::expected<UI, std::string> create_software(SDL_Renderer* renderer,
+                                                                        const sdl::Window& window,
+                                                                        const sdl::PixelSize& size);
 
     UI(UI&& other) noexcept;
     UI& operator=(UI&&) = delete;
@@ -136,6 +146,9 @@ public:
     void refresh();
     // Over what the texture already holds, as the last update laid it out.
     void draw(const sdl::CommandBuffer& buffer, const sdl::SwapchainTexture& texture);
+    // The same on the software renderer, which draws during the call over
+    // what the software presenter already put on it.
+    void draw_software();
 
     // Whether a page took the event, so it goes no further: a page used it,
     // or holds_input. RmlUi hears every event first, even one a menu holds.

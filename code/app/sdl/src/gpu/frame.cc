@@ -16,9 +16,16 @@ std::expected<CommandBuffer, std::string> CommandBuffer::acquire(const GpuDevice
     return CommandBuffer(buffer);
 }
 
+CommandBuffer CommandBuffer::software(void* target) {
+    CommandBuffer buffer(nullptr);
+    buffer.software_target_ = target;
+    return buffer;
+}
+
 CommandBuffer::CommandBuffer(CommandBuffer&& other) noexcept
     : buffer_(std::exchange(other.buffer_, nullptr))
-    , holds_swapchain_texture_(other.holds_swapchain_texture_) {}
+    , holds_swapchain_texture_(other.holds_swapchain_texture_)
+    , software_target_(other.software_target_) {}
 
 CommandBuffer::~CommandBuffer() {
     if (buffer_ == nullptr) {
@@ -33,6 +40,10 @@ CommandBuffer::~CommandBuffer() {
 }
 
 std::expected<SwapchainTexture, std::string> CommandBuffer::acquire_swapchain_texture(const Swapchain& swapchain) {
+    if (is_software()) {
+        return std::unexpected("software rendering has no swapchain");
+    }
+
     SwapchainTexture texture;
     if (!SDL_WaitAndAcquireGPUSwapchainTexture(buffer_, swapchain.get(), &texture.texture, &texture.width,
                                                &texture.height)) {
@@ -47,6 +58,10 @@ std::expected<SwapchainTexture, std::string> CommandBuffer::acquire_swapchain_te
 }
 
 std::expected<void, std::string> CommandBuffer::submit() {
+    if (is_software()) {
+        return {};
+    }
+
     if (!SDL_SubmitGPUCommandBuffer(std::exchange(buffer_, nullptr))) {
         return std::unexpected(last_error());
     }

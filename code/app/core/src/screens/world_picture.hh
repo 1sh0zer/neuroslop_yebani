@@ -42,15 +42,22 @@ struct WorldEffects {
 // The picture a screen's world is drawn into, a match, the menu's sky or its
 // stage, and its showing over the screen in colour: by the GPU from the SDL
 // backend's ops, with the effects the shadow asks for, or copied from the CPU
-// backend's pixels.
+// backend's pixels. With no GPU device (software rendering) the picture is
+// the CPU's pixels blitted straight onto the software canvas.
 class WorldPicture {
 public:
     // A picture `size` pixels on `device` for `backend`'s frames, shown on
     // screens of `format` (sdl::swapchain_format). With a `clear` index, its
-    // pixels of that index show what the screen holds under them.
+    // pixels of that index show what the screen holds under them. With no
+    // device at all the picture is a software one (see create_software).
     [[nodiscard]] static std::expected<WorldPicture, std::string> create(
         const sdl::GpuDevice& device, SDL_GPUTextureFormat format, const sdl::PixelSize& size,
         game::DrawBackend backend, std::optional<std::uint8_t> clear = std::nullopt);
+
+    // A software picture `size` pixels: it takes the CPU backend's frames
+    // and blits them onto the software canvas where they are drawn.
+    [[nodiscard]] static std::expected<WorldPicture, std::string> create_software(
+        const sdl::PixelSize& size, std::optional<std::uint8_t> clear = std::nullopt);
 
     // The picture is `size` pixels from now on, made again on `device` when
     // it is another size: whether it was, so the world draws its frames for
@@ -87,7 +94,9 @@ public:
     // shown through `palette` over `place` of `screen`, with `effects` when
     // the GPU drew it, all recorded into `commands`. A frame of the other
     // backend's is refused. After a draw that fails the picture holds no
-    // texture: the world's next frame must send each again.
+    // texture: the world's next frame must send each again. In a software
+    // frame (commands of sdl::CommandBuffer::software) the CPU's pixels are
+    // blitted onto its canvas instead, with no effects.
     [[nodiscard]] std::expected<void, std::string> draw(const sdl::CommandBuffer& commands,
                                                         const sdl::SwapchainTexture& screen,
                                                         const renderer::ClipRect& place, const game::WorldPixels& drawn,
@@ -99,14 +108,16 @@ public:
     [[nodiscard]] std::int32_t height() const;
 
     [[nodiscard]] std::optional<std::string> fallback_reason() const {
-        return backend() == game::DrawBackend::SDL ? presenter_.fallback_reason() : std::nullopt;
+        return presenter_ ? presenter_->fallback_reason() : std::nullopt;
     }
 
 private:
-    // What a frame is drawn into: the GPU's target, or the CPU's copied.
-    using Target = std::variant<gpu::GPURenderer, gpu::CPUPicture>;
+    // What a frame is drawn into: the GPU's target, the CPU's copied, or
+    // nothing, for a software picture whose frames blit straight out.
+    using Target = std::variant<std::monostate, gpu::GPURenderer, gpu::CPUPicture>;
 
     WorldPicture(Target&& target, gpu::Presenter&& presenter);
+    WorldPicture(sdl::PixelSize size, std::optional<std::uint8_t> clear);
 
     // The target `size` pixels: the GPU's resized in place, or the CPU's
     // made again at that size.
@@ -119,7 +130,11 @@ private:
                                                                         const sdl::PixelSize& size);
 
     Target target_;
-    gpu::Presenter presenter_;
+    std::optional<gpu::Presenter> presenter_;
+    // A software picture's size and clear index, kept where a GPU target
+    // would keep them: its frames blit with them onto the canvas.
+    sdl::PixelSize size_{};
+    std::optional<std::uint8_t> clear_;
     // The size no picture could be made for, tried once.
     std::optional<sdl::PixelSize> refused_;
 };

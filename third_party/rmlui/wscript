@@ -132,6 +132,12 @@ def build(bld):
 				backend_src = [n]
 				break
 
+		# The software SDL_Renderer renderer too (wh::rmlui::SoftwareRenderer
+		# subclasses it, for runs with no GPU device).
+		sdl_renderer = backends.find_node('RmlUi_Renderer_SDL.cpp')
+		if sdl_renderer:
+			backend_src.append(sdl_renderer)
+
 	backend_includes = list(includes)
 	backend_export = list(export_inc)
 	if backends:
@@ -147,8 +153,8 @@ def build(bld):
 			includes=backend_includes,
 			export_includes=backend_export,
 			use=['rmlui_core', 'SDL3', 'SDL3_IMAGE', 'FREETYPE2'],
-			defines=['RMLUI_STATIC_LIB'],
+			defines=['RMLUI_STATIC_LIB', 'RMLUI_SDL_VERSION_MAJOR=3'],
 			idx=bld.get_taskgen_count()
 		)
 	else:
-		bld(name='rmlui_sdl_gpu', export_includes=backend_export, use=['rmlui_core'])
+		bld(name='rmlui_sdl_gpu', export_includes=backend_export, use=['rmlui_core'], defines=['RMLUI_SDL_VERSION_MAJOR=3'])

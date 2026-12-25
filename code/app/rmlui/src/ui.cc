@@ -7,6 +7,7 @@
 #include <page_events.hh>
 #include <page_scale.hh>
 #include <renderer.hh>
+#include <software_renderer.hh>
 #include <rml_input.hh>
 #include <system.hh>
 
@@ -362,7 +363,12 @@ void add_words(Rml::Element& element, std::string& words) {
 struct UI::State {
     State(const sdl::GpuDevice& device, const sdl::Swapchain& swapchain)
         : system(swapchain.get())
-        , renderer(device.get(), swapchain.get(), SAMPLE_COUNT) {}
+        , renderer(std::make_unique<Renderer>(device.get(), swapchain.get(), SAMPLE_COUNT)) {}
+
+    State(SDL_Renderer* sdl_renderer, SDL_Window* window)
+        : system(window)
+        , renderer(std::make_unique<SoftwareRenderer>(sdl_renderer))
+        , software(true) {}
 
     ~State() {
         if (started) {
@@ -370,7 +376,9 @@ struct UI::State {
         }
 
         // After RmlUi, which releases its meshes and textures through it.
-        renderer.Shutdown();
+        if (!software) {
+            static_cast<Renderer*>(renderer.get())->Shutdown();
+        }
     }
 
     // While a page on MENU or DIALOG is shown, the game hears nothing but
@@ -389,7 +397,8 @@ struct UI::State {
     Files files;
     PageEvents events;
     HintKeys hint_keys{events};
-    Renderer renderer;
+    std::unique_ptr<Rml::RenderInterface> renderer;
+    bool software = false;
     std::vector<std::vector<Rml::byte>> fonts;
     bool started = false;
     Rml::Context* context = nullptr;
@@ -428,7 +437,7 @@ std::expected<UI, std::string> UI::create(const sdl::GpuDevice& device, const sd
     auto state = std::make_unique<State>(device, swapchain);
     Rml::SetSystemInterface(&state->system);
     Rml::SetFileInterface(&state->files);
-    Rml::SetRenderInterface(&state->renderer);
+    Rml::SetRenderInterface(state->renderer.get());
     if (!Rml::Initialise()) {
         return std::unexpected("RmlUi didn't start");
     }
@@ -442,7 +451,38 @@ std::expected<UI, std::string> UI::create(const sdl::GpuDevice& device, const sd
 
     // RCSS's dp unit grows with the window; its px unit stays a pixel.
     state->rescale();
-    spdlog::info("RmlUi {}, {}x MSAA", Rml::GetVersion(), samples_a_pixel(state->renderer.GetSampleCount()));
+    if (const auto* gpu = dynamic_cast<Renderer*>(state->renderer.get())) {
+        spdlog::info("RmlUi {}, {}x MSAA", Rml::GetVersion(), samples_a_pixel(gpu->GetSampleCount()));
+    } else {
+        spdlog::info("RmlUi {}, software renderer", Rml::GetVersion());
+    }
+    return UI(std::move(state));
+}
+
+std::expected<UI, std::string> UI::create_software(SDL_Renderer* sdl_renderer, const sdl::Window& window,
+                                                   const sdl::PixelSize& size) {
+    if (sdl_renderer == nullptr) {
+        return std::unexpected("no software renderer to draw the interface with");
+    }
+
+    auto state = std::make_unique<State>(sdl_renderer, window.get());
+    Rml::SetSystemInterface(&state->system);
+    Rml::SetFileInterface(&state->files);
+    Rml::SetRenderInterface(state->renderer.get());
+    if (!Rml::Initialise()) {
+        return std::unexpected("RmlUi didn't start");
+    }
+
+    state->started = true;
+    Rml::Factory::RegisterElementInstancer("hint-glyph", &state->hint_glyph_instancer);
+    state->context = Rml::CreateContext(CONTEXT_NAME, Rml::Vector2i(size.width, size.height));
+    if (state->context == nullptr) {
+        return std::unexpected("RmlUi made no context");
+    }
+
+    // RCSS's dp unit grows with the window; its px unit stays a pixel.
+    state->rescale();
+    spdlog::info("RmlUi {}, software renderer", Rml::GetVersion());
     return UI(std::move(state));
 }
 
@@ -542,9 +582,14 @@ std::expected<void, std::string> UI::set_picture(std::string_view name, Picture&
                                            picture.height, picture.rgba.size()));
     }
 
-    state_->renderer.set_picture(name, std::move(picture));
+    if (auto* soft = dynamic_cast<SoftwareRenderer*>(state_->renderer.get())) {
+        soft->set_picture(name, std::move(picture));
+    } else {
+        static_cast<Renderer*>(state_->renderer.get())->set_picture(name, std::move(picture));
+    }
+
     // RmlUi loads the texture again as it next draws it.
-    Rml::ReleaseTexture(std::format("{}{}", PICTURE_SOURCE, name), &state_->renderer);
+    Rml::ReleaseTexture(std::format("{}{}", PICTURE_SOURCE, name), state_->renderer.get());
     return {};
 }
 
@@ -772,9 +817,18 @@ void UI::refresh() {
 
 void UI::draw(const sdl::CommandBuffer& buffer, const sdl::SwapchainTexture& texture) {
     State& state = *state_;
-    state.renderer.BeginFrame(buffer.get(), texture.texture, texture.width, texture.height);
+    auto& gpu = static_cast<Renderer&>(*state.renderer);
+    gpu.BeginFrame(buffer.get(), texture.texture, texture.width, texture.height);
     state.context->Render();
-    state.renderer.EndFrame();
+    gpu.EndFrame();
+}
+
+void UI::draw_software() {
+    State& state = *state_;
+    auto& soft = static_cast<SoftwareRenderer&>(*state.renderer);
+    soft.BeginFrame();
+    state.context->Render();
+    soft.EndFrame();
 }
 
 bool UI::apply(const ui::Event& event) {

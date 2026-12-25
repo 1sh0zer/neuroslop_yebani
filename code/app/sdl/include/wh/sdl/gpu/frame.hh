@@ -30,6 +30,12 @@ class CommandBuffer {
 public:
     [[nodiscard]] static std::expected<CommandBuffer, std::string> acquire(const GpuDevice& device);
 
+    // A software frame, recorded into no GPU buffer: `target` is the canvas
+    // of wh::gpu::SoftwarePresenter, which the world's pictures blit into
+    // through it (see WorldPicture::draw). get() is null in one, and
+    // submit() is a no-op: the presenter puts the frame up itself.
+    [[nodiscard]] static CommandBuffer software(void* target);
+
     CommandBuffer(CommandBuffer&& other) noexcept;
     CommandBuffer& operator=(CommandBuffer&&) = delete;
     // SDL forbids cancelling a buffer that holds a swapchain texture, so an
@@ -38,6 +44,9 @@ public:
 
     // For a renderer that records into the buffer itself, as RmlUi's does.
     [[nodiscard]] SDL_GPUCommandBuffer* get() const { return buffer_; }
+
+    [[nodiscard]] bool is_software() const { return software_target_ != nullptr; }
+    [[nodiscard]] void* software_target() const { return software_target_; }
 
     // Waits for vsync, which paces the caller.
     [[nodiscard]] std::expected<SwapchainTexture, std::string> acquire_swapchain_texture(const Swapchain& swapchain);
@@ -48,6 +57,7 @@ private:
 
     SDL_GPUCommandBuffer* buffer_;
     bool holds_swapchain_texture_ = false;
+    void* software_target_ = nullptr;
 };
 
 [[nodiscard]] std::expected<RenderPass, std::string> begin_clear_pass(const CommandBuffer& buffer,

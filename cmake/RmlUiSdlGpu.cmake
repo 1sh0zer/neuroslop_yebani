@@ -9,8 +9,13 @@ include_guard(GLOBAL)
 add_library(rmlui_sdl_gpu STATIC
     ${RmlUi_SOURCE_DIR}/Backends/RmlUi_Renderer_SDL_GPU.cpp
     ${RmlUi_SOURCE_DIR}/Backends/RmlUi_Renderer_SDL_GPU.h
+    ${RmlUi_SOURCE_DIR}/Backends/RmlUi_Renderer_SDL.cpp
+    ${RmlUi_SOURCE_DIR}/Backends/RmlUi_Renderer_SDL.h
 )
 target_include_directories(rmlui_sdl_gpu SYSTEM PUBLIC ${RmlUi_SOURCE_DIR}/Backends)
 target_compile_features(rmlui_sdl_gpu PUBLIC cxx_std_23)
+# The SDL_Renderer backend asks which SDL major it draws to; the GPU one
+# never did.
+target_compile_definitions(rmlui_sdl_gpu PRIVATE RMLUI_SDL_VERSION_MAJOR=3)
 target_link_libraries(rmlui_sdl_gpu PUBLIC RmlUi::Core SDL3::SDL3-static PRIVATE SDL3_image::SDL3_image)
 set_target_properties(rmlui_sdl_gpu PROPERTIES FOLDER external)

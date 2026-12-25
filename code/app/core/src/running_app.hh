@@ -50,6 +50,7 @@
 #include <wh/game/teams/team_store.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/gpu/lens.hh>
+#include <wh/gpu/software_presenter.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/rmlui/ui.hh>
 #include <wh/sdl/files/folder_dialog.hh>
@@ -116,6 +117,12 @@ public:
     // the game the player hosts.
     void advance(std::uint64_t now_ms);
     [[nodiscard]] std::expected<void, std::string> draw();
+    // draw() without a GPU device: the software presenter's canvas blitted
+    // by the worlds, then the interface over it.
+    [[nodiscard]] std::expected<void, std::string> draw_software();
+    // The format the screen's pictures are made for: the swapchain's, or
+    // none in software rendering, where no picture is made on a device.
+    [[nodiscard]] SDL_GPUTextureFormat swapchain_format() const;
     // When the frame after the one drawn by `now_ns`, the app's nanoseconds,
     // is to start: none while frames wait for the screen's refresh. With
     // V-sync off the menu's frames and a match's come at the screen's refresh
@@ -509,6 +516,10 @@ private:
     std::string gpu_driver_;
     std::vector<std::string> gpu_drivers_;
     sdl::Swapchain swapchain_;
+    // The software presenter, when the run draws with no GPU device:
+    // after the window it draws on, before the interface drawing over it.
+    std::optional<gpu::SoftwarePresenter> software_presenter_;
+    bool software_ = false;
     // After the device and the swapchain it draws with, so it goes before them.
     rmlui::UI ui_;
     ui::UIInput ui_input_;

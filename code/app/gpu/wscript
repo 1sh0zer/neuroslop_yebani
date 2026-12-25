@@ -19,6 +19,7 @@ def build(bld):
 		'src/pipelines.cc',
 		'src/presenter.cc',
 		'src/screen_picture.cc',
+		'src/software_presenter.cc',
 		'src/shader_code.cc',
 		'src/under_copies.cc',
 		'src/zoom_canvas.cc',

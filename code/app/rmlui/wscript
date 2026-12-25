@@ -18,6 +18,7 @@ def build(bld):
 		'src/page_events.cc',
 		'src/page_scale.cc',
 		'src/renderer.cc',
+		'src/software_renderer.cc',
 		'src/rml_input.cc',
 		'src/rml_names.cc',
 		'src/system.cc',

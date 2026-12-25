@@ -19,6 +19,8 @@ add_library(wh-app-rmlui STATIC
     src/page_scale.hh
     src/renderer.cc
     src/renderer.hh
+    src/software_renderer.cc
+    src/software_renderer.hh
     src/rml_input.cc
     src/rml_input.hh
     src/rml_names.cc

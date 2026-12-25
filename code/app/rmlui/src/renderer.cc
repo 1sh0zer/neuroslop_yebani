@@ -12,22 +12,6 @@ namespace wh::rmlui {
 namespace {
 
 constexpr std::size_t RGBA = 4;
-constexpr std::size_t ALPHA = 3;
-constexpr unsigned OPAQUE = 255U;
-
-// RmlUi blends premultiplied colours.
-std::vector<Rml::byte> premultiplied(const std::vector<std::uint8_t>& rgba) {
-    std::vector<Rml::byte> bytes(rgba.size());
-    for (std::size_t at = 0; at + RGBA <= rgba.size(); at += RGBA) {
-        const unsigned alpha = rgba[at + ALPHA];
-        for (std::size_t channel = 0; channel < ALPHA; ++channel) {
-            bytes[at + channel] = static_cast<Rml::byte>(rgba[at + channel] * alpha / OPAQUE);
-        }
-        bytes[at + ALPHA] = static_cast<Rml::byte>(alpha);
-    }
-
-    return bytes;
-}
 
 }  // namespace
 

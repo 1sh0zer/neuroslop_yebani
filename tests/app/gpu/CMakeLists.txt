@@ -5,6 +5,7 @@ add_executable(wh-app-gpu-tests
     lens_tests.cc
     presenter_tests.cc
     screen_picture_tests.cc
+    software_presenter_tests.cc
     shader_linkage_tests.cc
     under_copies_tests.cc
     zoom_canvas_tests.cc

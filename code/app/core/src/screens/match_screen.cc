@@ -58,7 +58,8 @@ constexpr std::array ZOOM_ACTIONS{ZoomAction{.action = controls::Action::ZOOM_IN
 
 }  // namespace
 
-MatchScreen::MatchScreen(game::Match&& match, WorldPicture&& picture, WorldPicture&& hud, gpu::ZoomCanvas&& canvas,
+MatchScreen::MatchScreen(game::Match&& match, WorldPicture&& picture, WorldPicture&& hud,
+                         std::optional<gpu::ZoomCanvas>&& canvas,
                          std::optional<renderer::gpu::DropShadow> shadow,
                          std::optional<renderer::gpu::Lighting> lighting,
                          std::optional<renderer::gpu::Particles> particles, std::optional<renderer::gpu::Bloom> bloom,
@@ -90,9 +91,16 @@ std::expected<MatchScreen, std::string> MatchScreen::create(game::Match&& match,
         return std::unexpected(std::move(hud.error()));
     }
 
-    auto canvas = gpu::ZoomCanvas::create(device, format);
-    if (!canvas) {
-        return std::unexpected(std::move(canvas.error()));
+    // No device, in software rendering: there is no canvas to copy the
+    // screen with, and the CPU backend never zooms.
+    std::optional<gpu::ZoomCanvas> canvas;
+    if (device.get()) {
+        auto made = gpu::ZoomCanvas::create(device, format);
+        if (!made) {
+            return std::unexpected(std::move(made.error()));
+        }
+
+        canvas = std::move(*made);
     }
 
     if (auto shown = match.show(size.width, size.height, look); !shown) {
@@ -107,7 +115,7 @@ std::expected<MatchScreen, std::string> MatchScreen::create(game::Match&& match,
     const auto lighting = look.lighting ? std::optional(renderer::gpu::Lighting{}) : std::nullopt;
     const auto particles = look.particles ? std::optional(renderer::gpu::Particles{}) : std::nullopt;
     const auto bloom = look.bloom ? std::optional(renderer::gpu::Bloom{}) : std::nullopt;
-    return MatchScreen(std::move(match), std::move(*picture), std::move(*hud), std::move(*canvas), shadow, lighting,
+    return MatchScreen(std::move(match), std::move(*picture), std::move(*hud), std::move(canvas), shadow, lighting,
                        particles, bloom, size);
 }
 
@@ -216,8 +224,8 @@ std::expected<void, std::string> MatchScreen::draw(const sdl::GpuDevice& device,
     const bool zoomed = zoom_.zoomed();
     if (zoomed) {
         hud_.resize(device, screen_, "the match's HUD");
-    } else {
-        canvas_.release();
+    } else if (canvas_) {
+        canvas_->release();
     }
 
     if (const game::PictureSizes sizes = pictures(zoomed); sizes != sizes_) {
@@ -260,7 +268,9 @@ std::expected<void, std::string> MatchScreen::draw_zoomed(const sdl::CommandBuff
     // of the canvas.
     const renderer::ClipRect placed{
         .left = 0, .top = 0, .right = view.picture.width * view.times, .bottom = view.picture.height * view.times};
-    auto canvas = canvas_.canvas(commands.get(), gpu::zoom_canvas_size(screen_, MatchZoom::MOST_SCALE));
+    auto canvas = canvas_ ? canvas_->canvas(commands.get(), gpu::zoom_canvas_size(screen_, MatchZoom::MOST_SCALE))
+                          : std::expected<sdl::SwapchainTexture, std::string>(
+                                std::unexpected("software rendering has no zoom canvas"));
     if (!canvas) {
         if (!std::exchange(canvas_refused_, true)) {
             spdlog::warn("the match is shown zoomed without its smoothing: {}", canvas.error());
@@ -274,7 +284,9 @@ std::expected<void, std::string> MatchScreen::draw_zoomed(const sdl::CommandBuff
         return drawn;
     }
 
-    canvas_.show(commands.get(), screen, view.crop);
+    if (canvas_) {
+        canvas_->show(commands.get(), screen, view.crop);
+    }
     return {};
 }
 

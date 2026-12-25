@@ -213,7 +213,7 @@ Toast::Words refused_words(const game::ReplayEntry& entry, std::string_view reas
 // where the player's `bindings` put that.
 std::expected<MatchScreen, std::string> match_screen(game::Match&& match, const game::MatchLook& look,
                                                      const controls::BindingSet& bindings, game::DrawBackend backend,
-                                                     const sdl::GpuDevice& device, const sdl::Swapchain& swapchain,
+                                                     const sdl::GpuDevice& device, SDL_GPUTextureFormat format,
                                                      const sdl::Window& window) {
     const auto size = sdl::pixel_size(window);
     if (!size) {
@@ -221,7 +221,7 @@ std::expected<MatchScreen, std::string> match_screen(game::Match&& match, const 
     }
 
     match.set_backend(backend);
-    auto screen = MatchScreen::create(std::move(match), device, sdl::swapchain_format(swapchain), *size, look);
+    auto screen = MatchScreen::create(std::move(match), device, format, *size, look);
     if (screen) {
         screen->set_bindings(bindings);
     }
@@ -233,14 +233,14 @@ std::expected<MatchScreen, std::string> match_screen(game::Match&& match, const 
 // size, drawn by `backend`. None without the game's files, and none, with a
 // warning, when the files are there and it doesn't load.
 std::optional<MenuWorld> menu_world(const std::filesystem::path& game_folder, game::DrawBackend backend,
-                                    const sdl::GpuDevice& device, const sdl::Swapchain& swapchain,
+                                    const sdl::GpuDevice& device, SDL_GPUTextureFormat format,
                                     const sdl::Window& window) {
     if (!has_game_files(game_folder)) {
         return std::nullopt;
     }
 
     const auto size = sdl::pixel_size(window);
-    auto world = size ? MenuWorld::create(game_folder, device, sdl::swapchain_format(swapchain), *size, backend)
+    auto world = size ? MenuWorld::create(game_folder, device, format, *size, backend)
                       : std::expected<MenuWorld, std::string>(std::unexpected(size.error()));
     if (!world) {
         spdlog::warn("the menu has no sky: {}", world.error());
@@ -254,7 +254,7 @@ std::optional<MenuWorld> menu_world(const std::filesystem::path& game_folder, ga
 // `backend`. None without them, and none, with a warning, when they are
 // there and it doesn't load.
 std::optional<StageView> menu_stage(const std::filesystem::path& game_folder, game::DrawBackend backend,
-                                    const sdl::GpuDevice& device, const sdl::Swapchain& swapchain) {
+                                    const sdl::GpuDevice& device, SDL_GPUTextureFormat format) {
     if (!has_game_files(game_folder)) {
         return std::nullopt;
     }
@@ -264,7 +264,7 @@ std::optional<StageView> menu_stage(const std::filesystem::path& game_folder, ga
         stage->set_backend(backend);
     }
 
-    auto view = stage ? StageView::create(std::move(*stage), device, sdl::swapchain_format(swapchain))
+    auto view = stage ? StageView::create(std::move(*stage), device, format)
                       : std::expected<StageView, std::string>(std::unexpected(stage.error()));
     if (!view) {
         spdlog::warn("the menu has no stage: {}", view.error());
@@ -283,9 +283,9 @@ std::expected<Screen, std::string> first_screen(rmlui::UI& ui, const std::filesy
                                                 std::optional<game::Match>&& match, const game::MatchLook& look,
                                                 const controls::BindingSet& bindings, game::DrawBackend backend,
                                                 bool welcome, const sdl::GpuDevice& device,
-                                                const sdl::Swapchain& swapchain, const sdl::Window& window) {
+                                                SDL_GPUTextureFormat format, const sdl::Window& window) {
     if (match) {
-        auto shown = match_screen(*std::move(match), look, bindings, backend, device, swapchain, window);
+        auto shown = match_screen(*std::move(match), look, bindings, backend, device, format, window);
         if (shown) {
             return Screen(std::move(*shown));
         }
@@ -298,10 +298,10 @@ std::expected<Screen, std::string> first_screen(rmlui::UI& ui, const std::filesy
         return std::unexpected(menu.error());
     }
 
-    menu->show_world(menu_world(game_folder, backend, device, swapchain, window));
+    menu->show_world(menu_world(game_folder, backend, device, format, window));
     // The Welcome page has no stage, and the menu after it builds its own.
     if (!welcome) {
-        menu->show_stage(menu_stage(game_folder, backend, device, swapchain), ui);
+        menu->show_stage(menu_stage(game_folder, backend, device, format), ui);
     }
 
     return Screen(std::move(*menu));
@@ -338,6 +338,13 @@ std::optional<std::string> change_team(HostGame& game, const TeamStep& step, rml
     }
 
     return std::nullopt;
+}
+
+// The launcher's software-rendering switch, as the env var it sets before
+// the game starts.
+bool software_forced() {
+    const char* chosen = std::getenv("WORMHEAD_SOFTWARE_RENDER");
+    return chosen != nullptr && std::string_view(chosen) == "1";
 }
 
 // Whether it is 25 December by the local clock, when WA.exe's new random
@@ -430,43 +437,92 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     spdlog::info("window {}x{}{}{}, on screen {}", wanted.width, wanted.height, wanted.maximized ? ", maximized" : "",
                  wanted.fullscreen ? ", fullscreen" : "", sdl::window_screen(*window).name);
 
-    // A driver kept that doesn't start here, as one from another computer,
-    // leaves SDL to pick, and the setting picks no more.
-    auto gpu_device = sdl::create_gpu_device(checked.window.gpu_driver);
-    const bool driver_dropped = !gpu_device && !checked.window.gpu_driver.empty();
-    if (driver_dropped) {
-        spdlog::warn("the GPU driver {} doesn't start, so SDL picks one: {}", checked.window.gpu_driver,
-                     gpu_device.error());
-        checked.window.gpu_driver.clear();
-        gpu_device = sdl::create_gpu_device();
-    }
+    // Software rendering draws with no GPU device at all: the launcher's
+    // switch forces it, and where no GPU device starts here — no Vulkan,
+    // say — the run falls back to it instead of stopping. A driver kept
+    // that doesn't start here, as one from another computer, leaves SDL to
+    // pick first, and the setting picks no more.
+    const bool forced_software = software_forced();
+    std::optional<sdl::GpuDevice> gpu_device;
+    bool driver_dropped = false;
+    if (!forced_software) {
+        auto created = sdl::create_gpu_device(checked.window.gpu_driver);
+        driver_dropped = !created && !checked.window.gpu_driver.empty();
+        if (driver_dropped) {
+            spdlog::warn("the GPU driver {} doesn't start, so SDL picks one: {}", checked.window.gpu_driver,
+                         created.error());
+            checked.window.gpu_driver.clear();
+            created = sdl::create_gpu_device();
+        }
 
-    if (!gpu_device) {
-        return std::unexpected(gpu_device.error());
-    }
-
-    spdlog::info("GPU driver {}, debug layer {}", sdl::gpu_driver(*gpu_device), sdl::GPU_DEBUG_LAYER ? "on" : "off");
-
-    auto swapchain = sdl::create_swapchain(*gpu_device, *window);
-    if (!swapchain) {
-        return std::unexpected(swapchain.error());
-    }
-
-    // A new swapchain's frames have vsync. A GPU that can't leave it keeps
-    // it, and the settings say so, as the Display section shows them.
-    if (!wanted.vsync) {
-        if (const auto off = sdl::set_vsync(*swapchain, false); !off) {
-            spdlog::warn("vsync stays on: {}", off.error());
-            checked.window.vsync = true;
+        if (created) {
+            gpu_device = std::move(*created);
+        } else {
+            spdlog::warn("no GPU device starts here ({}), so software rendering draws", created.error());
         }
     }
 
-    auto ui = rmlui::UI::create(*gpu_device, *swapchain);
-    if (!ui) {
-        return std::unexpected(ui.error());
+    const bool software = !gpu_device.has_value();
+    bool backend_dropped = false;
+    if (software && checked.window.backend != game::DrawBackend::CPU) {
+        spdlog::info("software rendering draws the worlds by the CPU");
+        checked.window.backend = game::DrawBackend::CPU;
+        backend_dropped = true;
     }
 
-    ui->set_scale(Settings::UI::pixels_a_dp(checked.ui.scale));
+    std::optional<sdl::Swapchain> swapchain;
+    // A frame's own presenter: moved into only once it and the interface
+    // over it exist, so neither ever stands half made.
+    std::optional<std::expected<gpu::SoftwarePresenter, std::string>> presenter;
+    std::optional<std::expected<rmlui::UI, std::string>> ui;
+    if (software) {
+        auto made = gpu::SoftwarePresenter::create(*window, wanted.vsync);
+        if (!made) {
+            return std::unexpected(std::move(made.error()));
+        }
+
+        const auto size = sdl::pixel_size(*window);
+        if (!size) {
+            return std::unexpected(size.error());
+        }
+
+        ui.emplace(rmlui::UI::create_software(made->renderer(), *window, *size));
+        presenter.emplace(std::move(made));
+    } else {
+        spdlog::info("GPU driver {}, debug layer {}", sdl::gpu_driver(*gpu_device),
+                     sdl::GPU_DEBUG_LAYER ? "on" : "off");
+
+        auto claimed = sdl::create_swapchain(*gpu_device, *window);
+        if (!claimed) {
+            return std::unexpected(claimed.error());
+        }
+
+        swapchain = std::move(*claimed);
+
+        // A new swapchain's frames have vsync. A GPU that can't leave it keeps
+        // it, and the settings say so, as the Display section shows them.
+        if (!wanted.vsync) {
+            if (const auto off = sdl::set_vsync(*swapchain, false); !off) {
+                spdlog::warn("vsync stays on: {}", off.error());
+                checked.window.vsync = true;
+            }
+        }
+
+        ui.emplace(rmlui::UI::create(*gpu_device, *swapchain));
+    }
+
+    if (!ui) {
+        return std::unexpected("no interface was made");
+    }
+
+    if (!*ui) {
+        return std::unexpected(std::move((*ui).error()));
+    }
+
+    // Inside the optional now, so the models below take the interface
+    // itself.
+    rmlui::UI* interface = &**ui;
+    interface->set_scale(Settings::UI::pixels_a_dp(checked.ui.scale));
 
     const auto folder = sdl::asset_folder();
     if (!folder) {
@@ -474,74 +530,74 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     }
 
     for (const char* file : FONT_FILES) {
-        if (const auto font = ui->load_font(*folder / file); !font) {
+        if (const auto font = interface->load_font(*folder / file); !font) {
             return std::unexpected(font.error());
         }
     }
 
     // Made once, before the menu's pages that read them, with the run's
     // folder as shown_settings gives it.
-    if (const auto model = add_settings_model(*ui, with_folder(checked, game_folder)); !model) {
+    if (const auto model = add_settings_model(*interface, with_folder(checked, game_folder)); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_replays_model(*ui); !model) {
+    if (const auto model = add_replays_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_sections_model(*ui); !model) {
+    if (const auto model = add_sections_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_version_model(*ui); !model) {
+    if (const auto model = add_version_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = Toast::add_model(*ui); !model) {
+    if (const auto model = Toast::add_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_welcome_model(*ui); !model) {
+    if (const auto model = add_welcome_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_match_setup_model(*ui, game::MatchScheme{}); !model) {
+    if (const auto model = add_match_setup_model(*interface, game::MatchScheme{}); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_saved_teams_model(*ui); !model) {
+    if (const auto model = add_saved_teams_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_team_editor_model(*ui); !model) {
+    if (const auto model = add_team_editor_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_scheme_rules_model(*ui); !model) {
+    if (const auto model = add_scheme_rules_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_map_editor_model(*ui); !model) {
+    if (const auto model = add_map_editor_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_map_library_model(*ui); !model) {
+    if (const auto model = add_map_library_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_scheme_weapons_model(*ui); !model) {
+    if (const auto model = add_scheme_weapons_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_join_game_model(*ui); !model) {
+    if (const auto model = add_join_game_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_host_game_model(*ui); !model) {
+    if (const auto model = add_host_game_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_lobby_model(*ui); !model) {
+    if (const auto model = add_lobby_model(*interface); !model) {
         return std::unexpected(model.error());
     }
 
@@ -552,8 +608,10 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     // The Welcome page's sky is the folder Steam has, read only: the
     // settings' own folder has no game on a first run.
     const std::filesystem::path& world_folder = found && has_game_files(*found) ? *found : game_folder;
-    auto screen = first_screen(*ui, *folder, world_folder, std::move(match), checked.match, checked.controls.bindings,
-                               checked.window.backend, welcome, *gpu_device, *swapchain, *window);
+    const sdl::GpuDevice no_device;
+    auto screen = first_screen(*interface, *folder, world_folder, std::move(match), checked.match, checked.controls.bindings,
+                               checked.window.backend, welcome, gpu_device ? *gpu_device : no_device,
+                               software ? SDL_GPU_TEXTUREFORMAT_INVALID : sdl::swapchain_format(*swapchain), *window);
     if (!screen) {
         return std::unexpected(screen.error());
     }
@@ -562,7 +620,7 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     if (welcome && std::holds_alternative<MenuScreen>(*screen)) {
         welcome_shown = WelcomeShown{
             .folder = found, .source = FolderSource::STEAM, .check = found ? check_folder(*found) : FolderCheck{}};
-        show_welcome(*ui, *welcome_shown);
+        show_welcome(*interface, *welcome_shown);
     }
 
     // Shown once it has all to draw its first frame, where it goes: until the
@@ -582,15 +640,25 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     // music starts silent there, as WA's does.
     sound.set_focused(sdl::has_keyboard_focus(*window));
     sound.set_menu_shown(std::holds_alternative<MenuScreen>(*screen));
-    RunningApp app(std::move(video), std::move(gamepads), std::move(*window), std::move(*gpu_device),
-                   std::move(*swapchain), std::move(*ui), std::move(*screen), checked, game_folder, *folder,
-                   std::move(sound), std::move(wormnet_options), std::move(hosting));
+    RunningApp app(std::move(video), std::move(gamepads), std::move(*window),
+                   gpu_device ? std::move(*gpu_device) : sdl::GpuDevice{},
+                   swapchain ? std::move(*swapchain) : sdl::Swapchain{}, std::move(**ui), std::move(*screen),
+                   checked, game_folder, *folder, std::move(sound), std::move(wormnet_options),
+                   std::move(hosting));
     app.welcome_ = std::move(welcome_shown);
     app.in_front_ = sdl::has_keyboard_focus(app.window_);
-    app.gpu_driver_ = sdl::gpu_driver(app.device_);
+    app.software_ = software;
+    if (presenter) {
+        app.software_presenter_.emplace(std::move(**presenter));
+    }
+    app.gpu_driver_ = software ? "software" : sdl::gpu_driver(app.device_);
     app.gpu_drivers_ = sdl::gpu_drivers();
-    if (driver_dropped) {
+    if (driver_dropped || backend_dropped) {
         app.settings_changed_ = true;
+    }
+
+    if (software) {
+        spdlog::info("software rendering: no GPU device, the worlds drawn by the CPU and shown as they are");
     }
 
     app.read_builtin_schemes();
@@ -1122,7 +1190,7 @@ void RunningApp::show_loading(MenuScreen&& menu, game::MatchLoading&& loading, c
     }
 
     screen_.emplace<LoadingScreen>(LoadingScreen::create(std::move(menu), std::move(loading), game_folder_, device_,
-                                                         sdl::swapchain_format(swapchain_), size,
+                                                         swapchain_format(), size,
                                                          settings_.window.backend, ui_, modern));
 }
 
@@ -1131,8 +1199,14 @@ bool RunningApp::modern_loading() const {
 }
 
 const gpu::Lens* RunningApp::lens() {
+    // Software rendering has no lens to fade through: matches load and
+    // leave without the opening over the menu.
+    if (software_) {
+        return nullptr;
+    }
+
     if (!lens_) {
-        lens_.emplace(gpu::Lens::create(device_, sdl::swapchain_format(swapchain_)));
+        lens_.emplace(gpu::Lens::create(device_, swapchain_format()));
         if (!*lens_) {
             spdlog::warn("matches load on WA's loading screen and fade out to black: {}", lens_->error());
         }
@@ -1154,7 +1228,7 @@ std::optional<Porthole> RunningApp::match_entrance(LoadingScreen& loading) {
         return std::nullopt;
     }
 
-    auto entrance = Porthole::create(device_, sdl::swapchain_format(swapchain_), *size, *through, Porthole::Way::OPENS);
+    auto entrance = Porthole::create(device_, swapchain_format(), *size, *through, Porthole::Way::OPENS);
     if (!entrance) {
         spdlog::warn("the match comes in without the menu opening over it: {}", entrance.error());
         return std::nullopt;
@@ -1170,6 +1244,10 @@ std::optional<Porthole> RunningApp::match_entrance(LoadingScreen& loading) {
 }
 
 std::expected<void, std::string> RunningApp::draw_menu(LoadingScreen& loading, const Porthole& entrance) {
+    if (software_) {
+        return std::unexpected("software rendering draws straight to the window");
+    }
+
     auto buffer = sdl::CommandBuffer::acquire(device_);
     if (!buffer) {
         return std::unexpected(buffer.error());
@@ -1205,7 +1283,7 @@ std::optional<MatchExit> RunningApp::match_exit(MatchScreen& left) {
         return std::nullopt;
     }
 
-    auto exit = MatchExit::create(device_, sdl::swapchain_format(swapchain_), *size, *through);
+    auto exit = MatchExit::create(device_, swapchain_format(), *size, *through);
     if (!exit) {
         spdlog::warn("the menu shows without closing in over the match: {}", exit.error());
         return std::nullopt;
@@ -1221,6 +1299,10 @@ std::optional<MatchExit> RunningApp::match_exit(MatchScreen& left) {
 }
 
 std::expected<void, std::string> RunningApp::draw_match(MatchScreen& left, const MatchExit& exit) {
+    if (software_) {
+        return std::unexpected("software rendering draws straight to the window");
+    }
+
     auto buffer = sdl::CommandBuffer::acquire(device_);
     if (!buffer) {
         return std::unexpected(buffer.error());
@@ -1266,7 +1348,7 @@ void RunningApp::follow_loading(bool wait) {
 
     auto match = loading->take();
     auto screen = match ? match_screen(std::move(*match), settings_.match, settings_.controls.bindings,
-                                       settings_.window.backend, device_, swapchain_, window_)
+                                       settings_.window.backend, device_, swapchain_format(), window_)
                         : std::expected<MatchScreen, std::string>(std::unexpected(match.error()));
     if (!screen) {
         entrance_.reset();
@@ -1372,8 +1454,8 @@ void RunningApp::leave_match() {
         return;
     }
 
-    menu->show_world(menu_world(game_folder_, settings_.window.backend, device_, swapchain_, window_));
-    menu->show_stage(menu_stage(game_folder_, settings_.window.backend, device_, swapchain_), ui_);
+    menu->show_world(menu_world(game_folder_, settings_.window.backend, device_, swapchain_format(), window_));
+    menu->show_stage(menu_stage(game_folder_, settings_.window.backend, device_, swapchain_format()), ui_);
     screen_.emplace<MenuScreen>(std::move(*menu));
 }
 
@@ -1721,6 +1803,10 @@ std::expected<void, std::string> RunningApp::draw() {
         return {};
     }
 
+    if (software_) {
+        return draw_software();
+    }
+
     auto buffer = sdl::CommandBuffer::acquire(device_);
     if (!buffer) {
         return std::unexpected(buffer.error());
@@ -1780,6 +1866,40 @@ std::expected<void, std::string> RunningApp::draw() {
     }
 
     return buffer->submit();
+}
+
+std::expected<void, std::string> RunningApp::draw_software() {
+    const auto size = sdl::pixel_size(window_);
+    if (!size) {
+        return std::unexpected(size.error());
+    }
+
+    const assets::Rgb clear{static_cast<std::uint8_t>(CLEAR_COLOUR.r * 255.0F),
+                            static_cast<std::uint8_t>(CLEAR_COLOUR.g * 255.0F),
+                            static_cast<std::uint8_t>(CLEAR_COLOUR.b * 255.0F)};
+    if (auto locked = software_presenter_->lock(*size, clear); !locked) {
+        return std::unexpected(std::move(locked.error()));
+    }
+
+    auto buffer = sdl::CommandBuffer::software(software_presenter_->target());
+    // Never drawn to in software rendering: the screens take only that a
+    // picture is there, and their size from the window's pixels.
+    const sdl::SwapchainTexture target{reinterpret_cast<SDL_GPUTexture*>(1), static_cast<std::uint32_t>(size->width),
+                                       static_cast<std::uint32_t>(size->height)};
+    const auto draw_world = [this, &buffer, &target](auto& screen) { return screen.draw(device_, buffer, target); };
+    if (auto drawn = std::visit(draw_world, screen_); !drawn) {
+        software_presenter_->show_canvas();
+        return std::unexpected(std::move(drawn.error()));
+    }
+
+    software_presenter_->show_canvas();
+    update_ui(*size);
+    ui_.draw_software();
+    return software_presenter_->present();
+}
+
+SDL_GPUTextureFormat RunningApp::swapchain_format() const {
+    return software_ ? SDL_GPU_TEXTUREFORMAT_INVALID : sdl::swapchain_format(swapchain_);
 }
 
 std::optional<std::uint64_t> RunningApp::next_frame_ns(std::uint64_t now_ns) {
@@ -2043,8 +2163,8 @@ void RunningApp::use_game_folder(const std::filesystem::path& folder) {
     // The Welcome page goes next, and the menu after it builds its own world
     // and stage.
     if (menu != nullptr && !welcome_) {
-        menu->show_world(menu_world(game_folder_, settings_.window.backend, device_, swapchain_, window_));
-        menu->show_stage(menu_stage(game_folder_, settings_.window.backend, device_, swapchain_), ui_);
+        menu->show_world(menu_world(game_folder_, settings_.window.backend, device_, swapchain_format(), window_));
+        menu->show_stage(menu_stage(game_folder_, settings_.window.backend, device_, swapchain_format()), ui_);
     }
 }
 
@@ -2067,8 +2187,8 @@ void RunningApp::leave_welcome() {
     }
 
     welcome_.reset();
-    menu->show_world(menu_world(game_folder_, settings_.window.backend, device_, swapchain_, window_));
-    menu->show_stage(menu_stage(game_folder_, settings_.window.backend, device_, swapchain_), ui_);
+    menu->show_world(menu_world(game_folder_, settings_.window.backend, device_, swapchain_format(), window_));
+    menu->show_stage(menu_stage(game_folder_, settings_.window.backend, device_, swapchain_format()), ui_);
     screen_.emplace<MenuScreen>(std::move(*menu));
 }
 
@@ -3244,6 +3364,15 @@ void RunningApp::set_player_name(std::string&& name) {
 }
 
 void RunningApp::set_vsync(bool vsync) {
+    // Software rendering presents as it was made to: the setting still
+    // paces the frames (next_frame_ns reads it), it just can't be waited on.
+    if (software_) {
+        settings_.window.vsync = vsync;
+        settings_changed_ = true;
+        show_settings(ui_, shown_settings());
+        return;
+    }
+
     // A GPU that can't change it keeps it as it is, and so does the stepper.
     if (const auto set = sdl::set_vsync(swapchain_, vsync); !set) {
         spdlog::warn("vsync stays {}: {}", vsync ? "off" : "on", set.error());
@@ -3281,6 +3410,13 @@ void RunningApp::set_screen(const std::string& name) {
 }
 
 void RunningApp::set_renderer(game::DrawBackend backend, const std::string& gpu_driver) {
+    // Software rendering has no GPU device to switch the worlds to, and
+    // the CPU backend is the only one it draws with.
+    if (software_) {
+        spdlog::info("rendering stays software on this run");
+        return;
+    }
+
     if (backend != settings_.window.backend) {
         // A screen that can't switch stays drawn as it was, and so does the
         // setting.
