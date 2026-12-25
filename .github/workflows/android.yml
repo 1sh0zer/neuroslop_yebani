@@ -49,42 +49,45 @@ jobs:
 
       # The runner images carry the Android SDK already; sdkmanager off it
       # installs what gradle and the NDK build need. No setup-android
-      # action: the SDK is found where the image put it.
+      # action: the SDK is found where the image put it, and failures are
+      # reported as annotations (the log is no help from outside).
       - name: Install the NDK and the SDK pieces gradle needs
         run: |
-          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          if [ -z "$sdk_root" ] || [ ! -x "$sdk_root/cmdline-tools/latest/bin/sdkmanager" ]; then
-            found=$(find /usr/local/lib/android /opt/android-sdk -name sdkmanager -path '*cmdline-tools*' 2>/dev/null | head -n 1)
-            sdk_root=$(cd "$(dirname "$found")/../../.." && pwd)
+          fail() { echo "::error title=Android SDK::$1"; exit 1; }
+
+          sdkmanager_bin="$(command -v sdkmanager || true)"
+          if [ -z "$sdkmanager_bin" ]; then
+            sdkmanager_bin=$(find /usr/local/lib/android /opt "$HOME" -name sdkmanager -path '*cmdline-tools*' 2>/dev/null | head -n 1)
           fi
-          echo "SDK at $sdk_root"
+          [ -n "$sdkmanager_bin" ] || fail "no sdkmanager on this runner (ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}, ANDROID_HOME=${ANDROID_HOME:-unset})"
+
+          sdk_root=$(cd "$(dirname "$sdkmanager_bin")/../../.." && pwd)
           echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
           export ANDROID_SDK_ROOT="$sdk_root"
-          export PATH="$sdk_root/cmdline-tools/latest/bin:$PATH"
+          export PATH="$(dirname "$sdkmanager_bin"):$PATH"
 
-          sdkmanager --version
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          version_out=$("$sdkmanager_bin" --version 2>&1) || fail "sdkmanager --version failed: $(echo "$version_out" | tail -n 3 | tr '\n' ' ')"
+          echo "::notice title=Android SDK::sdkmanager $version_out at $sdk_root"
+
+          yes y 2>/dev/null | "$sdkmanager_bin" --licenses >/dev/null 2>&1 || true
+
+          out=$("$sdkmanager_bin" "platforms;android-34" "build-tools;34.0.0" 2>&1) || fail "platform install failed: $(echo "$out" | tail -n 5 | tr '\n' ' ')"
 
           # The NDK the engine is built against; r30 is the known-good one,
           # older side-by-side NDKs are the fallback where a runner's
           # package index hasn't reached it yet.
           installed=''
           for version in 30.0.14904198 29.0.14206865 28.2.13676358; do
-            if sdkmanager "ndk;$version"; then
+            if out=$("$sdkmanager_bin" "ndk;$version" 2>&1); then
               installed=$version
               break
             fi
             echo "NDK $version not installed, trying the next"
           done
-          if [ -z "$installed" ]; then
-            echo "::error::no NDK could be installed"
-            exit 1
-          fi
+          [ -n "$installed" ] || fail "no NDK could be installed; last try said: $(echo "$out" | tail -n 5 | tr '\n' ' ')"
 
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$installed" >> "$GITHUB_ENV"
-          echo "NDK $installed:"
-          "$ANDROID_SDK_ROOT/ndk/$installed/ndk-build" --version | head -n 1
+          echo "::notice title=Android SDK::NDK $installed installed"
 
       # The whole build in one script: engine, library into jniLibs,
       # pages and fonts into assets, gradle assembleDebug.
