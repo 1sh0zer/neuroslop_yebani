@@ -11,29 +11,18 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- The worlds are drawn by Vulkan where the device has it; without it
-         SDL still starts the device (ANGLE), so the game says so but does
-         not require it. -->
+    <!-- The worlds are drawn by Vulkan where the device has it; without
+         it the game falls back to software rendering, so the game says so
+         but does not require it. -->
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400000" android:required="false" />
 
-    <!-- Native libraries are extracted into the app's lib dir on install
-         (gradle still stores them page-aligned in the APK, which 16 KB-page
-         devices need): the bundled ANGLE is loaded from there by absolute
-         path, which a library living only inside the APK cannot be. -->
     <application
         android:usesCleartextTraffic="true"
-        android:extractNativeLibs="true"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:hardwareAccelerated="true" >
-
-        <!-- Android 17+: ask the system to prefer ANGLE as the GLES driver
-             where it ships one; older systems ignore this. Devices with no
-             built-in ANGLE get the bundled one (scripts/fetch_angle.sh),
-             wired up in LauncherActivity. -->
-        <meta-data android:name="com.android.graphics.driver.prefer_angle" android:value="true" />
 
         <activity
             android:label="@string/app_name"
