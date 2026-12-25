@@ -92,12 +92,19 @@ jobs:
       # The whole build in one script: engine, library into jniLibs,
       # pages and fonts into assets, gradle assembleDebug.
       - name: Build the debug APK
-        run: scripts/build_android.sh 26
+        run: |
+          if ! scripts/build_android.sh 26 >build.log 2>&1; then
+            echo "::error title=Build::$(tail -n 40 build.log | tr '\n' ' ' | cut -c1-4000)"
+            exit 1
+          fi
 
       - name: Build and sign the release APK
         run: |
           cd worms_launcher
-          ./gradlew :app:assembleRelease
+          if ! ./gradlew :app:assembleRelease >release-gradle.log 2>&1; then
+            echo "::error title=Release gradle::$(tail -n 40 release-gradle.log | tr '\n' ' ' | cut -c1-4000)"
+            exit 1
+          fi
 
           keytool -genkeypair -alias ci -keyalg RSA -keysize 2048 -validity 3650 \
             -keystore "$RUNNER_TEMP/ci.keystore" -storepass ci-password -keypass ci-password \
