@@ -89,6 +89,16 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$installed" >> "$GITHUB_ENV"
           echo "::notice title=Android SDK::NDK $installed installed"
 
+      # waf's RmlUi configure asks the host pkg-config for freetype2
+      # (mandatory there): the headers and -lfreetype it reports are what
+      # the Android RmlUi build compiles and links against, the library
+      # itself coming from libs/aarch64. Same surprise as on a dev
+      # machine without the freetype development package.
+      - name: Install the freetype headers waf asks pkg-config for
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfreetype-dev
+
       # The whole build in one script: engine, library into jniLibs,
       # pages and fonts into assets, gradle assembleDebug.
       - name: Build the debug APK
