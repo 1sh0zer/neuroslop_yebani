@@ -38,33 +38,22 @@
     </RelativeLayout>
 
     <Button
-        android:id="@+id/browseButton"
+        android:id="@+id/launchButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/browse_path"
+        android:text="@string/launch"
         android:layout_below="@id/customToolbar"
         android:layout_marginTop="16dp"
         android:layout_alignParentStart="true"
         android:layout_marginStart="16dp" />
 
-    <EditText
-        android:id="@+id/editText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/customToolbar"
-        android:layout_toEndOf="@id/browseButton"
-        android:layout_marginTop="16dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="16dp"
-        android:hint="@string/file_path_hint" />
-    <Button
-        android:id="@+id/launchButton"
+    <Switch
+        android:id="@+id/softwareRenderSwitch"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/launch"
-        android:layout_below="@id/browseButton"
-        android:layout_marginTop="16dp"
-        android:layout_alignParentStart="true"
+        android:text="@string/software_render"
+        android:layout_below="@id/launchButton"
+        android:layout_marginTop="24dp"
         android:layout_marginStart="16dp" />
 
 </RelativeLayout>

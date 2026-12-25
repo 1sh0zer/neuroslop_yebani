@@ -24,7 +24,9 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
+import android.content.SharedPreferences;
 import android.system.Os;
+import android.widget.Switch;
 
 import java.io.File;
 
@@ -67,6 +69,28 @@ public class LauncherActivity extends Activity {
             }
         } catch (Throwable ignored) {
             // No usable bundled ANGLE: the device's drivers carry on.
+        }
+
+        // A device with no Vulkan cannot start the game's GPU device, and
+        // the bundled ANGLE above is a GL driver — no stand-in for Vulkan.
+        // Say so while a dialog still can, instead of the native side dying
+        // on a black screen; "open anyway" stays, because some devices
+        // carry Vulkan without declaring the feature this check reads.
+        try {
+            PackageManager pm = getPackageManager();
+            boolean vulkan = pm.hasSystemFeature(PackageManager.FEATURE_VULKAN)
+                    || pm.hasSystemFeature("android.hardware.vulkan.version");
+            if (!vulkan) {
+                new AlertDialog.Builder(this)
+                        .setTitle("Нужен Vulkan")
+                        .setMessage("Это устройство не сообщает о Vulkan, а игра рисуется только через него. "
+                                + "Игра, скорее всего, остановится с ошибкой. Открыть всё равно?")
+                        .setPositiveButton("Открыть всё равно", null)
+                        .setNegativeButton("Выйти", (dialog, which) -> finish())
+                        .show();
+            }
+        } catch (Throwable ignored) {
+            // The package manager would not answer: let the game try.
         }
 
         // LAN games are found by multicast, which Wi-Fi drops without the
@@ -113,12 +137,16 @@ public class LauncherActivity extends Activity {
             }
         });
 
-        Button browseButton = findViewById(R.id.browseButton);
-        browseButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                // Кнопка оставлена как заглушка
-            }
+        // Software rendering, chosen here and remembered: the native side
+        // reads the env var before it starts. On = draw without Vulkan at
+        // all; off = Vulkan where the device has it, software where not.
+        final SharedPreferences preferences = getSharedPreferences("wormhead", MODE_PRIVATE);
+        Switch softwareRender = findViewById(R.id.softwareRenderSwitch);
+        softwareRender.setChecked(preferences.getBoolean("software_render", false));
+        applySoftwareRenderEnv(softwareRender.isChecked());
+        softwareRender.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            preferences.edit().putBoolean("software_render", isChecked).apply();
+            applySoftwareRenderEnv(isChecked);
         });
 
         Button launchButton = findViewById(R.id.launchButton);
@@ -199,12 +227,23 @@ public class LauncherActivity extends Activity {
         }
     }
 
+    // The software-rendering choice, for the native side to read before it
+    // starts: env vars are process-wide, so the game activity inherits it.
+    private void applySoftwareRenderEnv(boolean software) {
+        try {
+            Os.setenv("WORMHEAD_SOFTWARE_RENDER", software ? "1" : "0", true);
+        } catch (Exception ignored) {
+        }
+    }
+
     public void startGame() {
         if (!hasStoragePermission()) {
             checkAndRequestPermissions();
             return;
         }
 
+        applySoftwareRenderEnv(getSharedPreferences("wormhead", MODE_PRIVATE)
+                .getBoolean("software_render", false));
         Intent intent = new Intent(LauncherActivity.this, SDLActivity.class);
         startActivity(intent);
     }

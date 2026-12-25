@@ -408,6 +408,12 @@ SDL шлёт настоящие mouse-события (не finger) — расп�
   Android loader игнорирует per-app Vulkan ICD, включая `VK_ICD_FILENAMES`),
   поэтому на устройстве без Vulkan игра всё равно остановится на диалоге
   выше. Заготовка под GLES-презентер, не фикс.
+  **Диалог Р-1 (реализован):** `LauncherActivity` до старта игры проверяет
+  `FEATURE_VULKAN` (+ `android.hardware.vulkan.version`) и на устройстве без
+  Vulkan показывает диалог («Нужен Vulkan», выход / открыть всё равно —
+  бывают девайсы с Vulkan без самой фичи). Нативная сторона при провале
+  создания GPU-устройства и раньше показывала `SDL_ShowSimpleMessageBox`
+  (`show_error` из `main.cc`), а не чёрный экран.
 - **Р-2. Эффекты по умолчанию.** Первый запуск на телефоне: `MatchLook`
   по умолчанию включает drop shadow + lighting + particles + bloom
   (`match_look.hh`). Для Android-первого-запуска (нет `settings.toml`)
