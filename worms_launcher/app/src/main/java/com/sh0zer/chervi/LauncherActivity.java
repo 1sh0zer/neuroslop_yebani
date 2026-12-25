@@ -48,7 +48,7 @@ public class LauncherActivity extends Activity {
         // reads, and the software path wants no warning either.
         try {
             PackageManager pm = getPackageManager();
-            boolean vulkan = pm.hasSystemFeature(PackageManager.FEATURE_VULKAN)
+            boolean vulkan = pm.hasSystemFeature("android.hardware.vulkan.level")
                     || pm.hasSystemFeature("android.hardware.vulkan.version");
             if (!vulkan) {
                 new AlertDialog.Builder(this)

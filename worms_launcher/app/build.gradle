@@ -6,7 +6,10 @@ apply plugin: 'com.android.application'
 
 android {
     namespace 'com.sh0zer.chervi'
-    compileSdk 34
+    // 36: the SDL Java sources call Android 16 APIs (HDR headroom)
+    // behind runtime version guards javac still needs stubs for.
+    compileSdk 36
+    buildToolsVersion '36.0.0'
 
     defaultConfig {
         applicationId 'com.sh0zer.chervi'

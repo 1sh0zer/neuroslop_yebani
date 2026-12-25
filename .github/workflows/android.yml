@@ -71,7 +71,7 @@ jobs:
 
           yes y 2>/dev/null | "$sdkmanager_bin" --licenses >/dev/null 2>&1 || true
 
-          out=$("$sdkmanager_bin" "platforms;android-34" "build-tools;34.0.0" 2>&1) || fail "platform install failed: $(echo "$out" | tail -n 5 | tr '\n' ' ')"
+          out=$("$sdkmanager_bin" "platforms;android-36" "build-tools;36.0.0" 2>&1) || fail "platform install failed: $(echo "$out" | tail -n 5 | tr '\n' ' ')"
 
           # The NDK the engine is built against; r30 is the known-good one,
           # older side-by-side NDKs are the fallback where a runner's
@@ -120,7 +120,7 @@ jobs:
             -keystore "$RUNNER_TEMP/ci.keystore" -storepass ci-password -keypass ci-password \
             -dname "CN=wormhead-ci"
 
-          build_tools="$ANDROID_SDK_ROOT/build-tools/34.0.0"
+          build_tools="$ANDROID_SDK_ROOT/build-tools/36.0.0"
           "$build_tools/zipalign" -f 4 \
             app/build/outputs/apk/release/app-release-unsigned.apk \
             "$RUNNER_TEMP/app-release-aligned.apk"
