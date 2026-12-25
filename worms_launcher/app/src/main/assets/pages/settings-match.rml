@@ -1,0 +1,156 @@
+<rml>
+<head>
+<title>Settings: match</title>
+<link type="text/template" href="menu-frame.rml"/>
+</head>
+<!--
+How a match is drawn, from the data model "settings" (made by the app,
+pages/settings_page.cc), on eight steppers. The detail level's: Left and
+Right step to the level under and over it, but at either end, and a press
+to the next one, from the most round to none. The name tags', the replay
+info's, the drop shadow's, the lighting's, the particles' and the bloom's: Left asks for
+off and Right for on, each but at its own end, and a press for the other.
+The effects' row sits above the lighting, particles and bloom switches: it shows
+OFF when every effect is off, ALL when every effect is on and SOME when
+only some are, with Left turning them all off, Right turning them all on,
+and a press the other; a note by the effects and drop shadow rows and each
+individual effect says when the CPU draws the worlds, which then
+have none. The card on the right tells about the lit stepper, which sets
+`about` as it takes the focus. The page opens with the focus on the detail
+level's.
+-->
+<body template="menu" class="on-settings section-match" open-focus="detail">
+<div class="page-head">
+<div class="page-name">
+<div class="page-title">Settings</div>
+</div>
+</div>
+<div class="window-drop beside-card" data-model="settings">
+<div class="window-face">
+<div class="window-head"><div class="window-title">Match</div><div class="note">8 settings</div></div>
+<div class="well">
+<div class="setting" focus-lights="">
+<div class="setting-text">Detail</div>
+<div id="detail" class="face stepper" focus-shows="settings.about=detail" action-hint="Change" data-attr-action="detail_next" data-attr-step-left="detail_less" data-attr-step-right="detail_more">
+<div class="step-arrow" data-class-end="detail_less == ''" data-attr-action="detail_less" data-attr-sound="detail_less == '' ? 'refused' : 'click'">‹</div>
+<div class="step-value">{{ detail }}</div>
+<div class="step-arrow" data-class-end="detail_more == ''" data-attr-action="detail_more" data-attr-sound="detail_more == '' ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">See-through name tags</div>
+<div id="see-through-tags" class="face stepper" focus-shows="settings.about=see-through-tags" action-hint="Change" data-attr-action="see_through_tags ? 'settings:match:see-through-tags:off' : 'settings:match:see-through-tags:on'" data-attr-step-left="see_through_tags ? 'settings:match:see-through-tags:off' : ''" data-attr-step-right="see_through_tags ? '' : 'settings:match:see-through-tags:on'">
+<div class="step-arrow" data-class-end="!see_through_tags" data-attr-action="see_through_tags ? 'settings:match:see-through-tags:off' : ''" data-attr-sound="see_through_tags ? 'click' : 'refused'">‹</div>
+<div class="step-value">{{ see_through_tags ? 'ON' : 'OFF' }}</div>
+<div class="step-arrow" data-class-end="see_through_tags" data-attr-action="see_through_tags ? '' : 'settings:match:see-through-tags:on'" data-attr-sound="see_through_tags ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Replay info</div>
+<div id="replay-info" class="face stepper" focus-shows="settings.about=replay-info" action-hint="Change" data-attr-action="replay_info ? 'settings:match:replay-info:off' : 'settings:match:replay-info:on'" data-attr-step-left="replay_info ? 'settings:match:replay-info:off' : ''" data-attr-step-right="replay_info ? '' : 'settings:match:replay-info:on'">
+<div class="step-arrow" data-class-end="!replay_info" data-attr-action="replay_info ? 'settings:match:replay-info:off' : ''" data-attr-sound="replay_info ? 'click' : 'refused'">‹</div>
+<div class="step-value">{{ replay_info ? 'ON' : 'OFF' }}</div>
+<div class="step-arrow" data-class-end="replay_info" data-attr-action="replay_info ? '' : 'settings:match:replay-info:on'" data-attr-sound="replay_info ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">
+<div>Drop shadow</div>
+<div id="drop-shadow-cpu" class="note" data-if="cpu_draws">Needs an SDL renderer</div>
+</div>
+<div id="drop-shadow" class="face stepper" focus-shows="settings.about=drop-shadow" action-hint="Change" data-attr-action="drop_shadow ? 'settings:match:drop-shadow:off' : 'settings:match:drop-shadow:on'" data-attr-step-left="drop_shadow ? 'settings:match:drop-shadow:off' : ''" data-attr-step-right="drop_shadow ? '' : 'settings:match:drop-shadow:on'">
+<div class="step-arrow" data-class-end="!drop_shadow" data-attr-action="drop_shadow ? 'settings:match:drop-shadow:off' : ''" data-attr-sound="drop_shadow ? 'click' : 'refused'">‹</div>
+<div class="step-value">{{ drop_shadow ? 'ON' : 'OFF' }}</div>
+<div class="step-arrow" data-class-end="drop_shadow" data-attr-action="drop_shadow ? '' : 'settings:match:drop-shadow:on'" data-attr-sound="drop_shadow ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">
+<div>Effects</div>
+<div id="effects-cpu" class="note" data-if="cpu_draws">Needs an SDL renderer</div>
+</div>
+<div id="effects" class="face stepper" focus-shows="settings.about=effects" action-hint="Change" data-attr-action="effects_next" data-attr-step-left="effects_less" data-attr-step-right="effects_more">
+<div class="step-arrow" data-class-end="effects_less == ''" data-attr-action="effects_less" data-attr-sound="effects_less == '' ? 'refused' : 'click'">‹</div>
+<div class="step-value">{{ effects }}</div>
+<div class="step-arrow" data-class-end="effects_more == ''" data-attr-action="effects_more" data-attr-sound="effects_more == '' ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">
+<div>Lighting</div>
+<div id="lighting-cpu" class="note" data-if="cpu_draws">Needs an SDL renderer</div>
+</div>
+<div id="lighting" class="face stepper" focus-shows="settings.about=lighting" action-hint="Change" data-attr-action="lighting ? 'settings:match:lighting:off' : 'settings:match:lighting:on'" data-attr-step-left="lighting ? 'settings:match:lighting:off' : ''" data-attr-step-right="lighting ? '' : 'settings:match:lighting:on'">
+<div class="step-arrow" data-class-end="!lighting" data-attr-action="lighting ? 'settings:match:lighting:off' : ''" data-attr-sound="lighting ? 'click' : 'refused'">‹</div>
+<div class="step-value">{{ lighting ? 'ON' : 'OFF' }}</div>
+<div class="step-arrow" data-class-end="lighting" data-attr-action="lighting ? '' : 'settings:match:lighting:on'" data-attr-sound="lighting ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">
+<div>Particles</div>
+<div id="particles-cpu" class="note" data-if="cpu_draws">Needs an SDL renderer</div>
+</div>
+<div id="particles" class="face stepper" focus-shows="settings.about=particles" action-hint="Change" data-attr-action="particles ? 'settings:match:particles:off' : 'settings:match:particles:on'" data-attr-step-left="particles ? 'settings:match:particles:off' : ''" data-attr-step-right="particles ? '' : 'settings:match:particles:on'">
+<div class="step-arrow" data-class-end="!particles" data-attr-action="particles ? 'settings:match:particles:off' : ''" data-attr-sound="particles ? 'click' : 'refused'">‹</div>
+<div class="step-value">{{ particles ? 'ON' : 'OFF' }}</div>
+<div class="step-arrow" data-class-end="particles" data-attr-action="particles ? '' : 'settings:match:particles:on'" data-attr-sound="particles ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">
+<div>Bloom</div>
+<div id="bloom-cpu" class="note" data-if="cpu_draws">Needs an SDL renderer</div>
+</div>
+<div id="bloom" class="face stepper" focus-shows="settings.about=bloom" action-hint="Change" data-attr-action="bloom ? 'settings:match:bloom:off' : 'settings:match:bloom:on'" data-attr-step-left="bloom ? 'settings:match:bloom:off' : ''" data-attr-step-right="bloom ? '' : 'settings:match:bloom:on'">
+<div class="step-arrow" data-class-end="!bloom" data-attr-action="bloom ? 'settings:match:bloom:off' : ''" data-attr-sound="bloom ? 'click' : 'refused'">‹</div>
+<div class="step-value">{{ bloom ? 'ON' : 'OFF' }}</div>
+<div class="step-arrow" data-class-end="bloom" data-attr-action="bloom ? '' : 'settings:match:bloom:on'" data-attr-sound="bloom ? 'refused' : 'click'">›</div>
+</div>
+</div>
+</div>
+<div class="note window-foot">Settings are kept for the next run.</div>
+</div>
+</div>
+<div class="about-card" data-model="settings">
+<div class="eyebrow">MATCH</div>
+<div data-if="about == 'detail'">
+<div class="about-title">Detail</div>
+<div class="about-text">How much of the scenery a match draws, from 0, the least, to 5, all of it. 1 adds the water's front waves, 2 the sky's colour bands and the water behind the land, 3 the smooth sky, 4 the debris explosions throw, and 5 the far scenery and what drifts in the sky.</div>
+</div>
+<div data-if="about == 'see-through-tags'">
+<div class="about-title">See-through name tags</div>
+<div class="about-text">The worms' names and health, and the crates' labels, drawn see-through, so the land shows behind them.</div>
+</div>
+<div data-if="about == 'replay-info'">
+<div class="about-title">Replay info</div>
+<div class="about-text">While a replay plays: the clocks to parts of a second, the game's speed to more digits, every mine's and shot's fuse, and what each crate holds. A match played live never shows them.</div>
+</div>
+<div data-if="about == 'drop-shadow'">
+<div class="about-title">Drop shadow</div>
+<div class="about-text">The land, the worms and everything else in the world cast a shadow on the sky and the scenery behind them. Only an SDL renderer draws it, chosen in Display; the CPU draws a match the way Worms Armageddon does.</div>
+</div>
+<div data-if="about == 'effects'">
+<div class="about-title">Effects</div>
+<div class="about-text">The extra effects the SDL renderer draws over Worms Armageddon's picture: Off turns them all off, All turns them all on, and Some has only the ones switched on below. Only an SDL renderer draws them, chosen in Display; the CPU draws a match the way Worms Armageddon does.</div>
+</div>
+<div data-if="about == 'lighting'">
+<div class="about-title">Lighting</div>
+<div class="about-text">The world takes a dusky ambient light, and explosions flash and fires glow on the land and the things near them. Names, the team panel and the HUD are never lit. Only an SDL renderer draws it, chosen in Display; the CPU draws a match the way Worms Armageddon does.</div>
+</div>
+<div data-if="about == 'particles'">
+<div class="about-title">Particles</div>
+<div class="about-text">Explosions throw glowing embers and dust, fires send embers up, and splashes throw drops up from the water. They are drawn over the world, never part of the match. Only an SDL renderer draws them, chosen in Display; the CPU draws a match the way Worms Armageddon does.</div>
+</div>
+<div data-if="about == 'bloom'">
+<div class="about-title">Bloom</div>
+<div class="about-text">The brightest parts of the world glow softly over what is around them, while the pixel art stays sharp. Names, the team panel and the HUD neither glow nor take the glow. Only an SDL renderer draws it, chosen in Display; the CPU draws a match the way Worms Armageddon does.</div>
+</div>
+</div>
+<div class="page-foot">
+<div class="help">Left and right change the value.</div>
+<div class="hint action-hint" action-hint-target=""><hint-glyph key="accept"/><div action-hint-label=""></div></div>
+<div class="hint"><hint-glyph key="back"/><div>Back to Game</div></div>
+</div>
+</body>
+</rml>
