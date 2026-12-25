@@ -2,6 +2,7 @@
 #pragma once
 
 #include <wh/controls/actions/binding_set.hh>
+#include <wh/controls/events/touch_button.hh>
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/game/match/match_look.hh>
 #include <wh/game/world/draw_backend.hh>
@@ -15,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace wh::app {
 
@@ -137,6 +139,61 @@ public:
         bool operator==(const UI&) const = default;
     };
 
+    // The touch overlay a match is played with by finger, kept between runs:
+    // which preset lays its buttons out, how big they are and how far a
+    // drag aims (percents of the defaults), which buttons show (a bit per
+    // controls::TouchButton), and where each button was dragged to, as a
+    // fraction of the window's width and height, where it was.
+    struct Touch {
+        // Each of them, in the order the Touch section steps through them:
+        // every button by its thumb, mirrored for the other hand, the few a
+        // hand in a moving match reaches, and none at all.
+        enum class Preset : std::uint8_t {
+            RIGHT_HANDED,
+            LEFT_HANDED,
+            COMPACT,
+            OFF,
+        };
+
+        static constexpr std::array PRESETS{Preset::RIGHT_HANDED, Preset::LEFT_HANDED, Preset::COMPACT, Preset::OFF};
+
+        // The bounds of the size and the aim's percents, and the one a
+        // first run starts with.
+        static constexpr int MIN_PERCENT = 50;
+        static constexpr int MAX_PERCENT = 200;
+        static constexpr int DEFAULT_PERCENT = 100;
+        // How far a stepper step moves a percent.
+        static constexpr int PERCENT_STEP = 10;
+
+        // The name of `preset` in the file: "right-handed", "left-handed",
+        // "compact" or "off".
+        [[nodiscard]] static std::string_view name(Preset preset);
+        // The name the Touch section shows for `preset`.
+        [[nodiscard]] static std::string_view title(Preset preset);
+        // `percent` held between the bounds the steppers and the file use.
+        [[nodiscard]] static int held_percent(int percent);
+
+        // Each button's name in the file and in the Touch section's
+        // actions, in controls::TouchButton order.
+        static constexpr std::array<std::string_view, controls::TOUCH_BUTTON_COUNT> BUTTON_NAMES{
+            "fire",   "jump",          "backflip",       "walk_left",  "walk_right",    "aim_up",
+            "aim_down", "next_worm",   "panel",          "pause_menu", "open_chat",     "setting_next",
+            "setting_previous", "bounce", "zoom_in",     "zoom_out",   "centre_camera", "instant_replay",
+        };
+        // The name of `button`, as BUTTON_NAMES gives it.
+        [[nodiscard]] static std::string_view button_name(controls::TouchButton button);
+
+        bool enabled = true;
+        Preset preset = Preset::RIGHT_HANDED;
+        int scale_percent = DEFAULT_PERCENT;
+        int sensitivity_percent = DEFAULT_PERCENT;
+        // Every button at first: a bit for each controls::TouchButton.
+        std::uint32_t visible = 0x3FFFFU;
+        std::array<std::optional<std::pair<float, float>>, controls::TOUCH_BUTTON_COUNT> custom{};
+
+        bool operator==(const Touch&) const = default;
+    };
+
     struct Game {
         // Worms Armageddon's folder, the one with DATA in it. Empty until one is set.
         std::filesystem::path folder;
@@ -200,6 +257,7 @@ public:
     Window window;
     Sound sound;
     UI ui;
+    Touch touch;
     Game game;
     Player player;
     Hosting hosting;

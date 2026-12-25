@@ -1,0 +1,36 @@
+<rml>
+<head>
+<title>Touch overlay</title>
+<link type="text/rcss" href="base.rcss"/>
+<link type="text/rcss" href="touch-overlay.rcss"/>
+</head>
+<!--
+The match's touch buttons, laid out by the app (wh::game::touch_button_rects)
+over the window's pixels and placed by id, so what shows is what a finger
+presses. The app shows the page while a match plays with the overlay on, and
+the "held" class on a button its finger holds. It takes no input: fingers
+that land on a button go to the match, through the page. The last button,
+Done, shows only while the layout is being rearranged.
+-->
+<body class="touch-page">
+<div id="touch-fire" class="touch-button"><div class="touch-label">FIRE</div></div>
+<div id="touch-jump" class="touch-button"><div class="touch-label">JUMP</div></div>
+<div id="touch-backflip" class="touch-button"><div class="touch-label">BFLIP</div></div>
+<div id="touch-walk-left" class="touch-button"><div class="touch-label">LEFT</div></div>
+<div id="touch-walk-right" class="touch-button"><div class="touch-label">RIGHT</div></div>
+<div id="touch-aim-up" class="touch-button"><div class="touch-label">UP</div></div>
+<div id="touch-aim-down" class="touch-button"><div class="touch-label">DOWN</div></div>
+<div id="touch-next-worm" class="touch-button"><div class="touch-label">WORM</div></div>
+<div id="touch-panel" class="touch-button"><div class="touch-label">PANEL</div></div>
+<div id="touch-pause-menu" class="touch-button"><div class="touch-label">MENU</div></div>
+<div id="touch-open-chat" class="touch-button"><div class="touch-label">CHAT</div></div>
+<div id="touch-setting-next" class="touch-button"><div class="touch-label">FUSE+</div></div>
+<div id="touch-setting-previous" class="touch-button"><div class="touch-label">FUSE-</div></div>
+<div id="touch-bounce" class="touch-button"><div class="touch-label">BNC</div></div>
+<div id="touch-zoom-in" class="touch-button"><div class="touch-label">ZOOM+</div></div>
+<div id="touch-zoom-out" class="touch-button"><div class="touch-label">ZOOM-</div></div>
+<div id="touch-centre-camera" class="touch-button"><div class="touch-label">CAM</div></div>
+<div id="touch-instant-replay" class="touch-button"><div class="touch-label">REPLAY</div></div>
+<div id="touch-done" class="touch-button touch-done off"><div class="touch-label">DONE</div></div>
+</body>
+</rml>

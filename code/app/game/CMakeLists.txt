@@ -13,6 +13,8 @@ add_library(wh-app-game STATIC
     include/wh/game/match/match_look.hh
     include/wh/game/match/match_statistics.hh
     include/wh/game/match/match_teams.hh
+    include/wh/game/match/touch_input.hh
+    include/wh/game/match/touch_layout.hh
     include/wh/game/menu/menu_icon.hh
     include/wh/game/menu/menu_scene.hh
     include/wh/game/menu/menu_stage.hh
@@ -70,6 +72,8 @@ add_library(wh-app-game STATIC
     src/match/match_sound_load.hh
     src/match/match_statistics.cc
     src/match/match_teams.cc
+    src/match/touch_input.cc
+    src/match/touch_layout.cc
     src/match/sound_hooks.cc
     src/match/sound_hooks.hh
     src/menu/gfx_sprite.cc

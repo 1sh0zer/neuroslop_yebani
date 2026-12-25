@@ -1,0 +1,47 @@
+/* The touch overlay's look (pages/touch-overlay.rml): the match's buttons
+   on the glass, where the app places them. A click goes through it, to the
+   match that reads the finger. Its own sheet, so it looks the same over
+   every backend. The colours are the menu's: night #120C2C, sunset #F08A4B,
+   cream #FFF4DF. */
+
+body.touch-page {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    font-family: Nunito;
+    font-weight: bold;
+    color: #FFF4DF;
+    pointer-events: none;
+}
+
+.touch-button {
+    position: absolute;
+    padding: 0;
+    box-sizing: border-box;
+    border-radius: 16dp;
+    border: 2dp #FFF4DF80;
+    background-color: #120C2CA6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.touch-button.held {
+    background-color: #F08A4BCC;
+    border-color: #FFF4DF;
+}
+
+.touch-button.off {
+    display: none;
+}
+
+.touch-done {
+    background-color: #F08A4BD9;
+    border-color: #FFF4DF;
+}
+
+.touch-label {
+    text-align: center;
+    pointer-events: none;
+}

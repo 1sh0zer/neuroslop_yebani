@@ -32,6 +32,8 @@ def build(bld):
 		'src/match/match_sound_load.cc',
 		'src/match/match_statistics.cc',
 		'src/match/match_teams.cc',
+		'src/match/touch_input.cc',
+		'src/match/touch_layout.cc',
 		'src/match/sound_hooks.cc',
 		'src/menu/gfx_sprite.cc',
 		'src/menu/menu_clouds.cc',

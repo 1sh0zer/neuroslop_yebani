@@ -72,6 +72,7 @@
 #include <wh/sdl/gpu/gpu.hh>
 #include <wh/sdl/input/text_input.hh>
 #include <wh/sdl/messages.hh>
+#include <wh/sdl/platform.hh>
 #include <wh/sdl/random.hh>
 #include <wh/sdl/screens/saved_screen.hh>
 #include <wh/sdl/screens/screens.hh>
@@ -118,6 +119,47 @@ constexpr const char* TOAST_PAGE = "pages/toast.rml";
 constexpr const char* MATCH_MARK_PAGE = "pages/match-mark.rml";
 constexpr const char* PLEASE_WAIT_PAGE = "pages/please-wait.rml";
 constexpr const char* LOADING_SPINNER_PAGE = "pages/loading-spinner.rml";
+// The match's touch buttons, laid out by the app over the window.
+constexpr const char* TOUCH_OVERLAY_PAGE = "pages/touch-overlay.rml";
+constexpr std::string_view TOUCH_OVERLAY_NAME = "touch-overlay";
+// The overlay page's element for each touch button, in TouchButton order,
+// and the Done button a rearrangement ends by.
+constexpr std::array<std::string_view, controls::TOUCH_BUTTON_COUNT> TOUCH_ELEMENTS{
+    "touch-fire",          "touch-jump",             "touch-backflip",    "touch-walk-left",
+    "touch-walk-right",    "touch-aim-up",           "touch-aim-down",    "touch-next-worm",
+    "touch-panel",         "touch-pause-menu",       "touch-open-chat",   "touch-setting-next",
+    "touch-setting-previous", "touch-bounce",        "touch-zoom-in",     "touch-zoom-out",
+    "touch-centre-camera", "touch-instant-replay",
+};
+constexpr std::string_view TOUCH_DONE_ELEMENT = "touch-done";
+
+// The layout preset a settings preset lays the buttons out by.
+game::TouchLayoutPreset touch_preset_of(Settings::Touch::Preset preset) {
+    switch (preset) {
+    case Settings::Touch::Preset::RIGHT_HANDED:
+        return game::TouchLayoutPreset::RIGHT_HANDED;
+    case Settings::Touch::Preset::LEFT_HANDED:
+        return game::TouchLayoutPreset::LEFT_HANDED;
+    case Settings::Touch::Preset::COMPACT:
+        return game::TouchLayoutPreset::COMPACT;
+    case Settings::Touch::Preset::OFF:
+        return game::TouchLayoutPreset::OFF;
+    }
+
+    return game::TouchLayoutPreset::RIGHT_HANDED;
+}
+
+// The settings' touch overlay as a layout.
+game::TouchLayoutConfig touch_layout_of(const Settings::Touch& touch) {
+    return game::TouchLayoutConfig{
+        .enabled = touch.enabled,
+        .preset = touch_preset_of(touch.preset),
+        .scale_percent = touch.scale_percent,
+        .sensitivity_percent = touch.sensitivity_percent,
+        .visible = touch.visible,
+        .custom = touch.custom,
+    };
+}
 // A match on this machine needs two teams, as the Game page says.
 constexpr std::size_t MATCH_LEAST_TEAMS = 2;
 // Why a match stopped where the sim did a step it doesn't do yet.
@@ -335,7 +377,9 @@ RunningApp::RunningApp(sdl::Video&& video, sdl::Gamepads&& gamepads, sdl::Window
     , match_mark_(pages_folder / MATCH_MARK_PAGE)
     , please_wait_("please-wait", pages_folder / PLEASE_WAIT_PAGE, rmlui::PageLayer::DIALOG)
     , loading_spinner_("loading-spinner", pages_folder / LOADING_SPINNER_PAGE, rmlui::PageLayer::OVERLAY)
-    , sound_(std::move(sound)) {}
+    , sound_(std::move(sound)) {
+    touch_capable_ = sdl::has_touch_screen();
+}
 
 std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) {
     auto [settings, game_folder, visibility, match, first_run, wormnet_options, hosting] = std::move(options);
@@ -345,6 +389,16 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     for (const Settings::Sound::Volume which : Settings::Sound::VOLUMES) {
         int& volume = checked.sound.volume(which);
         volume = Settings::Sound::held(volume);
+    }
+
+    // On Android a first run draws the match plainly: the effects are a
+    // phone GPU's first expense, and they can be turned on.
+    const bool android = sdl::is_android();
+    if (android && first_run.has_value()) {
+        checked.match.drop_shadow = false;
+        checked.match.lighting = false;
+        checked.match.particles = false;
+        checked.match.bloom = false;
     }
 
     // The games to join are asked for with the player's name.
@@ -360,11 +414,15 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     // Without the gamepads the app still runs on the keyboard and the mouse.
     sdl::Gamepads gamepads;
 
+    // On Android the window is the device's screen, full: a saved size,
+    // maximize or screen says where a desktop window was, not where this
+    // one goes.
     const Settings::Window& wanted = checked.window;
-    const auto state = wanted.maximized ? sdl::WindowState::MAXIMIZED : sdl::WindowState::NORMAL;
-    const auto mode = wanted.fullscreen ? sdl::WindowMode::FULLSCREEN : sdl::WindowMode::WINDOWED;
-    auto window = sdl::create_window(WINDOW_TITLE, wanted.width, wanted.height, state, mode,
-                                     {.name = wanted.screen, .id = wanted.screen_id});
+    const auto state = !android && wanted.maximized ? sdl::WindowState::MAXIMIZED : sdl::WindowState::NORMAL;
+    const auto mode = android || wanted.fullscreen ? sdl::WindowMode::FULLSCREEN : sdl::WindowMode::WINDOWED;
+    auto window = android ? sdl::create_window(WINDOW_TITLE, wanted.width, wanted.height, state, mode, {})
+                          : sdl::create_window(WINDOW_TITLE, wanted.width, wanted.height, state, mode,
+                                               {.name = wanted.screen, .id = wanted.screen_id});
     if (!window) {
         return std::unexpected(window.error());
     }
@@ -623,6 +681,8 @@ void RunningApp::follow_screen() {
     if (exit_ && (!std::holds_alternative<MenuScreen>(screen_) || exit_->closed(now_ms_))) {
         exit_.reset();
     }
+
+    follow_touch();
 }
 
 void RunningApp::follow_replays_page() {
@@ -1493,6 +1553,12 @@ bool RunningApp::take_settings_changed() { return std::exchange(settings_changed
 
 void RunningApp::advance(std::uint64_t now_ms) {
     now_ms_ = now_ms;
+
+    // A finger held still in a menu becomes the right button there, as a
+    // held mouse button's timeout does in a match.
+    if (const auto pressed = ui_input_.touch_timeout(now_ms)) {
+        interface_event(*pressed);
+    }
     // The menu closes in over the match left from its first frame on:
     // making it again takes a while.
     if (exit_ && !exit_->started()) {
@@ -1598,6 +1664,14 @@ void RunningApp::advance(std::uint64_t now_ms) {
     const auto* playing = std::get_if<MatchScreen>(&screen_);
     match_mark_.follow(ui_, playing != nullptr && playing->match().backend() == game::DrawBackend::SDL, game_folder_);
     if (auto* match = std::get_if<MatchScreen>(&screen_)) {
+        // What the fingers' timing is owed, before the match reads them:
+        // a held press charging, a tap's shot let go.
+        if (!touch_editing_) {
+            if (const auto frame = touch_input_.poll(now_ms)) {
+                apply_touch_frame(*frame);
+            }
+        }
+
         match->hold_zoom(game_input_.devices());
         match->scroll(game_input_.devices(), now_ms);
         match->advance(now_ms, game_input_.devices());
@@ -1733,6 +1807,11 @@ void RunningApp::handle(const sdl::WindowCloseRequested& /*request*/) {
 
 void RunningApp::handle(const sdl::WindowResized& resized) {
     spdlog::debug("window resized to {}x{}", resized.width, resized.height);
+    // On Android there is no window size to keep: the screen is the window.
+    if (sdl::is_android()) {
+        return;
+    }
+
     // SDL sends a maximize, and the entry to fullscreen, before the resize it
     // causes, so neither's size replaces the one the window returns to.
     if (!settings_.window.maximized && !settings_.window.fullscreen) {
@@ -1743,11 +1822,16 @@ void RunningApp::handle(const sdl::WindowResized& resized) {
 
 void RunningApp::handle(const sdl::WindowMaximized& /*maximized*/) {
     spdlog::info("window maximized");
-    settings_.window.maximized = true;
+    if (!sdl::is_android()) {
+        settings_.window.maximized = true;
+    }
 }
 
 void RunningApp::handle(const sdl::WindowRestored& /*restored*/) {
     spdlog::info("window restored");
+    if (sdl::is_android()) {
+        return;
+    }
     // A maximized window going fullscreen is restored on the way, and
     // maximized again when it leaves: its maximize is kept for then.
     if (!settings_.window.fullscreen) {
@@ -1757,13 +1841,17 @@ void RunningApp::handle(const sdl::WindowRestored& /*restored*/) {
 
 void RunningApp::handle(const sdl::WindowEnteredFullscreen& /*entered*/) {
     spdlog::info("window fullscreen");
-    settings_.window.fullscreen = true;
+    if (!sdl::is_android()) {
+        settings_.window.fullscreen = true;
+    }
     show_settings(ui_, shown_settings());
 }
 
 void RunningApp::handle(const sdl::WindowLeftFullscreen& /*left*/) {
     spdlog::info("window left fullscreen");
-    settings_.window.fullscreen = false;
+    if (!sdl::is_android()) {
+        settings_.window.fullscreen = false;
+    }
     show_settings(ui_, shown_settings());
 }
 
@@ -1778,6 +1866,11 @@ void RunningApp::handle(const sdl::WindowFocusLost& /*lost*/) {
 }
 
 void RunningApp::handle(const sdl::ScreensChanged& /*changed*/) {
+    // On Android the device's screen is the window, always.
+    if (sdl::is_android()) {
+        return;
+    }
+
     // The screen the window is on is where it opens the next run, as its
     // size is the size it opens at.
     const sdl::SavedScreen saved{.name = settings_.window.screen, .id = settings_.window.screen_id};
@@ -1983,6 +2076,45 @@ void RunningApp::handle(const sdl::DialogCancelled& /*cancelled*/) { spdlog::inf
 
 void RunningApp::handle(const sdl::DialogFailed& failed) { spdlog::error("no folder dialog: {}", failed.error); }
 
+void RunningApp::handle(const sdl::FingerDown& down) { route_touch(sdl::Event{down}); }
+
+void RunningApp::handle(const sdl::FingerMoved& moved) { route_touch(sdl::Event{moved}); }
+
+void RunningApp::handle(const sdl::FingerUp& up) { route_touch(sdl::Event{up}); }
+
+void RunningApp::handle(const sdl::FingerCanceled& canceled) { route_touch(sdl::Event{canceled}); }
+
+void RunningApp::handle(const sdl::AppWillEnterBackground& /*background*/) {
+    // The system can take the process from here: what a match holds is
+    // saved now, and the settings with it, while there is still time.
+    spdlog::info("app going into the background");
+    static_cast<void>(save_recording());
+    settings_changed_ = true;
+}
+
+void RunningApp::handle(const sdl::AppDidEnterBackground& /*background*/) {
+    spdlog::info("app in the background");
+}
+
+void RunningApp::handle(const sdl::AppWillEnterForeground& /*foreground*/) {
+    spdlog::info("app coming to the foreground");
+}
+
+void RunningApp::handle(const sdl::AppDidEnterForeground& /*foreground*/) {
+    spdlog::info("app in the foreground");
+    in_front_ = true;
+    sound_.set_focused(true);
+}
+
+void RunningApp::handle(const sdl::AppLowMemory& /*low_memory*/) { spdlog::warn("low memory"); }
+
+void RunningApp::handle(const sdl::AppTerminating& /*terminating*/) {
+    spdlog::info("app terminating");
+    static_cast<void>(save_recording());
+    keep_match_look();
+    settings_changed_ = true;
+}
+
 void RunningApp::handle_ui_requests() {
     for (const ui::Sound sound : ui_.take_sounds()) {
         sound_.play(sound);
@@ -2043,6 +2175,16 @@ void RunningApp::handle_ui_requests() {
 
         if (const auto look = look_chosen(action, settings_.match)) {
             set_match_look(*look);
+            continue;
+        }
+
+        if (touch_rearrange_pressed(action)) {
+            rearrange_touch();
+            continue;
+        }
+
+        if (const auto touch = touch_chosen(action, settings_.touch)) {
+            set_touch_settings(*touch);
             continue;
         }
 
@@ -2811,6 +2953,277 @@ void RunningApp::update_ui(const sdl::PixelSize& size) {
     }
 }
 
+game::TouchLayoutConfig RunningApp::touch_layout() const { return touch_layout_of(settings_.touch); }
+
+game::TouchMetrics RunningApp::touch_metrics() const {
+    game::TouchMetrics metrics;
+    if (const auto size = sdl::pixel_size(window_); size) {
+        metrics.width = size->width;
+        metrics.height = size->height;
+    }
+
+    // A touch button keeps its size at any resolution: the window's short
+    // side over 432, held between a point's least and most pixels.
+    const float short_side = static_cast<float>(std::min(metrics.width, metrics.height));
+    metrics.density = std::clamp(short_side / 432.0F, 1.0F, 4.5F);
+
+    const sdl::SafeArea safe = sdl::safe_area(window_);
+    metrics.safe_x = safe.x;
+    metrics.safe_y = safe.y;
+    metrics.safe_width = safe.width;
+    metrics.safe_height = safe.height;
+    return metrics;
+}
+
+bool RunningApp::touch_active() const {
+    const game::TouchLayoutConfig layout = touch_layout();
+    return touch_capable_ && layout.enabled && layout.preset != game::TouchLayoutPreset::OFF;
+}
+
+void RunningApp::follow_touch() {
+    const auto* match = std::get_if<MatchScreen>(&screen_);
+    const game::TouchMetrics metrics = touch_metrics();
+
+    // The interface has the fingers while a menu is up, while the match's
+    // chat line is open, and while the match's own Escape menu is open;
+    // otherwise the overlay has them.
+    const bool menu_up =
+        match == nullptr || match->match().escape_menu() != game::EscapeMenuShown::NONE || match->match().typing();
+    ui_input_.set_touch(menu_up, metrics.density);
+
+    const bool show = match != nullptr && touch_active();
+    if (!show) {
+        if (touch_overlay_shown_) {
+            ui_.hide(TOUCH_OVERLAY_NAME);
+            touch_overlay_shown_ = false;
+            touch_rects_.clear();
+            touch_done_rect_.reset();
+            touch_editing_ = false;
+            edit_finger_.reset();
+            edit_button_.reset();
+            release_touch();
+        }
+        return;
+    }
+
+    if (touch_edit_pending_) {
+        touch_edit_pending_ = false;
+        touch_editing_ = true;
+        release_touch();
+        toast_.show(ui_,
+                    {.heading = "Rearrange the buttons",
+                     .name = {},
+                     .reason = "Drag each button where you want it, then tap DONE."});
+    }
+
+    if (!touch_overlay_shown_) {
+        if (const auto shown =
+                ui_.show(TOUCH_OVERLAY_NAME, pages_folder_ / TOUCH_OVERLAY_PAGE, rmlui::PageLayer::OVERLAY);
+            !shown) {
+            spdlog::warn("the touch overlay doesn't show: {}", shown.error());
+            return;
+        }
+
+        touch_overlay_shown_ = true;
+        touch_rects_.clear();
+        touch_done_rect_.reset();
+    }
+
+    const game::TouchLayoutConfig layout = touch_layout();
+    const std::vector<game::TouchButtonRect> rects = game::touch_button_rects(layout, metrics);
+    touch_input_.set_layout(rects, metrics.density);
+    touch_input_.set_aim_sensitivity(static_cast<float>(layout.sensitivity_percent) / 100.0F);
+
+    if (rects != touch_rects_) {
+        touch_rects_ = rects;
+        touch_done_rect_.reset();
+        for (std::size_t index = 0; index < controls::TOUCH_BUTTON_COUNT; ++index) {
+            const std::string_view element = TOUCH_ELEMENTS.at(index);
+            const auto button = static_cast<controls::TouchButton>(index);
+            const auto found = std::ranges::find(rects, button, &game::TouchButtonRect::button);
+            if (found == rects.end()) {
+                ui_.set_element_class(TOUCH_OVERLAY_NAME, element, "off", true);
+                continue;
+            }
+
+            const int left = static_cast<int>(std::lround(found->x));
+            const int top = static_cast<int>(std::lround(found->y));
+            ui_.set_element_class(TOUCH_OVERLAY_NAME, element, "off", false);
+            static_cast<void>(ui_.place(TOUCH_OVERLAY_NAME, element,
+                      rmlui::PageBox{
+                          .left = left,
+                          .top = top,
+                          .width = static_cast<int>(std::lround(found->x + found->width)) - left,
+                          .height = static_cast<int>(std::lround(found->y + found->height)) - top}));
+        }
+    }
+
+    if (touch_editing_) {
+        const float width = 180.0F * metrics.density;
+        const float height = 56.0F * metrics.density;
+        const float safe_top = metrics.safe_height > 0 ? static_cast<float>(metrics.safe_y) : 0.0F;
+        // The button field goes unused: only the place matters here.
+        const game::TouchButtonRect done{
+            .button = controls::TouchButton::INSTANT_REPLAY,
+            .x = (static_cast<float>(metrics.width) - width) / 2.0F,
+            .y = safe_top + 8.0F * metrics.density,
+            .width = width,
+            .height = height};
+        if (!touch_done_rect_ || *touch_done_rect_ != done) {
+            touch_done_rect_ = done;
+            const int left = static_cast<int>(std::lround(done.x));
+            const int top = static_cast<int>(std::lround(done.y));
+            ui_.set_element_class(TOUCH_OVERLAY_NAME, TOUCH_DONE_ELEMENT, "off", false);
+            static_cast<void>(ui_.place(TOUCH_OVERLAY_NAME, TOUCH_DONE_ELEMENT,
+                      rmlui::PageBox{
+                          .left = left,
+                          .top = top,
+                          .width = static_cast<int>(std::lround(done.x + done.width)) - left,
+                          .height = static_cast<int>(std::lround(done.y + done.height)) - top}));
+        }
+    } else if (touch_done_rect_) {
+        touch_done_rect_.reset();
+        ui_.set_element_class(TOUCH_OVERLAY_NAME, TOUCH_DONE_ELEMENT, "off", true);
+    }
+}
+
+void RunningApp::route_touch(const sdl::Event& event) {
+    std::uint64_t time_ms = now_ms_;
+    if (const auto* down = std::get_if<sdl::FingerDown>(&event)) {
+        time_ms = down->time_ms;
+    } else if (const auto* moved = std::get_if<sdl::FingerMoved>(&event)) {
+        time_ms = moved->time_ms;
+    } else if (const auto* up = std::get_if<sdl::FingerUp>(&event)) {
+        time_ms = up->time_ms;
+    } else if (const auto* canceled = std::get_if<sdl::FingerCanceled>(&event)) {
+        time_ms = canceled->time_ms;
+    }
+
+    if (touch_editing_) {
+        if (const auto* down = std::get_if<sdl::FingerDown>(&event)) {
+            if (touch_done_rect_ && touch_done_rect_->contains(down->x, down->y)) {
+                touch_editing_ = false;
+                edit_finger_.reset();
+                edit_button_.reset();
+                held_change_ = true;
+                return;
+            }
+
+            for (const game::TouchButtonRect& rect : touch_rects_) {
+                if (rect.contains(down->x, down->y)) {
+                    edit_finger_ = down->finger_id;
+                    edit_button_ = rect.button;
+                    edit_offset_x_ = down->x - rect.centre_x();
+                    edit_offset_y_ = down->y - rect.centre_y();
+                    break;
+                }
+            }
+            return;
+        }
+
+        if (const auto* moved = std::get_if<sdl::FingerMoved>(&event)) {
+            if (edit_finger_ && *edit_finger_ == moved->finger_id && edit_button_) {
+                const game::TouchMetrics metrics = touch_metrics();
+                if (metrics.width > 0 && metrics.height > 0) {
+                    const float fraction_x =
+                        std::clamp((moved->x - edit_offset_x_) / static_cast<float>(metrics.width), 0.0F, 1.0F);
+                    const float fraction_y =
+                        std::clamp((moved->y - edit_offset_y_) / static_cast<float>(metrics.height), 0.0F, 1.0F);
+                    settings_.touch.custom.at(static_cast<std::size_t>(*edit_button_)) =
+                        std::pair{fraction_x, fraction_y};
+                    held_change_ = true;
+                }
+            }
+            return;
+        }
+
+        // Let go: the dragged button stays where it was left.
+        const std::optional<std::int64_t> lifted =
+            [&event]() -> std::optional<std::int64_t> {
+            if (const auto* up = std::get_if<sdl::FingerUp>(&event)) {
+                return up->finger_id;
+            }
+            if (const auto* canceled = std::get_if<sdl::FingerCanceled>(&event)) {
+                return canceled->finger_id;
+            }
+            return std::nullopt;
+        }();
+        if (lifted && edit_finger_ && *lifted == *edit_finger_) {
+            edit_finger_.reset();
+            edit_button_.reset();
+            held_change_ = true;
+        }
+        return;
+    }
+
+    bool taken = false;
+    if (const auto* down = std::get_if<sdl::FingerDown>(&event)) {
+        taken = to_interface(*down);
+    } else if (const auto* moved = std::get_if<sdl::FingerMoved>(&event)) {
+        taken = to_interface(*moved);
+    } else if (const auto* up = std::get_if<sdl::FingerUp>(&event)) {
+        taken = to_interface(*up);
+    } else if (const auto* canceled = std::get_if<sdl::FingerCanceled>(&event)) {
+        taken = to_interface(*canceled);
+    }
+
+    if (taken || !std::holds_alternative<MatchScreen>(screen_)) {
+        return;
+    }
+
+    if (const auto frame = touch_input_.apply(&event, time_ms)) {
+        apply_touch_frame(*frame);
+    }
+}
+
+void RunningApp::apply_touch_frame(const game::TouchFrame& frame) {
+    for (const controls::TouchButtonEvent& pressed : frame.buttons) {
+        game_input_.apply(pressed);
+        if (touch_overlay_shown_) {
+            ui_.set_element_class(TOUCH_OVERLAY_NAME,
+                                  TOUCH_ELEMENTS.at(static_cast<std::size_t>(pressed.button)), "held",
+                                  pressed.down);
+        }
+    }
+
+    if (frame.motion_x != 0.0F || frame.motion_y != 0.0F) {
+        game_input_.apply_pointer_motion(frame.motion_x, frame.motion_y);
+    }
+
+    // A pinch's zoom, a step a frame: in when it opens, out when it closes.
+    if (frame.zoom > 1.02F || frame.zoom < 0.98F) {
+        const auto zoom = frame.zoom > 1.0F ? controls::TouchButton::ZOOM_IN : controls::TouchButton::ZOOM_OUT;
+        game_input_.apply(controls::TouchButtonEvent{.button = zoom, .down = true});
+        game_input_.apply(controls::TouchButtonEvent{.button = zoom, .down = false});
+    }
+}
+
+void RunningApp::release_touch() {
+    if (const std::vector<controls::TouchButtonEvent> releases = touch_input_.reset(); !releases.empty()) {
+        apply_touch_frame(game::TouchFrame{.buttons = releases});
+    }
+}
+
+void RunningApp::set_touch_settings(const Settings::Touch& touch) {
+    if (settings_.touch == touch) {
+        return;
+    }
+
+    settings_.touch = touch;
+    settings_changed_ = true;
+    // Buttons held by a finger may have gone or moved: let go, and the
+    // overlay lays the new ones out at the next follow.
+    release_touch();
+}
+
+void RunningApp::rearrange_touch() {
+    touch_edit_pending_ = true;
+    toast_.show(ui_,
+                {.heading = "Rearrange in the next match",
+                 .name = {},
+                 .reason = "The buttons come up to drag. Tap DONE when they sit where you want them."});
+}
+
 void RunningApp::set_ui_scale(Settings::UI::Scale scale) {
     spdlog::info("interface scale {}", Settings::UI::name(scale));
     settings_.ui.scale = scale;
@@ -3005,19 +3418,21 @@ void RunningApp::use_pad(bool pad) {
     }
 }
 
+bool RunningApp::interface_event(const ui::Event& event) {
+    if (const auto pad = from_pad(event)) {
+        use_pad(*pad);
+    }
+
+    // The screen hears its own keys and buttons before the pages.
+    return std::visit([this, &event](auto& screen) { return screen.apply_input(event, ui_); }, screen_) ||
+           ui_.apply(event);
+}
+
 template <typename Happened>
 bool RunningApp::to_interface(const Happened& happened) {
     bool taken = false;
     for (const ui::Event& event : ui_input_.apply(happened)) {
-        if (const auto pad = from_pad(event)) {
-            use_pad(*pad);
-        }
-
-        // The screen hears its own keys and buttons before the pages.
-        const bool used =
-            std::visit([this, &event](auto& screen) { return screen.apply_input(event, ui_); }, screen_) ||
-            ui_.apply(event);
-        taken = used || taken;
+        taken = interface_event(event) || taken;
     }
 
     return taken || ui_.holds_input();

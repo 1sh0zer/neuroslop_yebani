@@ -16,6 +16,7 @@ enum class MenuPage : std::uint8_t {
     SETTINGS_DISPLAY,     // the window,
     SETTINGS_MATCH,       // how a match is drawn,
     SETTINGS_SOUND,       // the volumes,
+    SETTINGS_TOUCH,       // the touch overlay a match is played with by finger,
     SETTINGS_CONTROLS,    // and the keys and buttons a match is played with
     WELCOME,              // the first run's, before the tabs: WA's folder
     MATCH_SETUP,          // behind the Game page's PLAY: the map, the scheme and the teams

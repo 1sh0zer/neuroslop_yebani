@@ -45,8 +45,16 @@ inline constexpr std::string_view RESET_ABOUT = "reset";
 // `particles` and `bloom`, whether they are on; `effects`, whether the effects are all
 // off, all on or some of them on, as "OFF", "ALL" or "SOME", with its
 // stepper's actions as the scale's, `effects_less`, `effects_more` and
-// `effects_next`; and `cpu_draws`, whether the CPU draws the worlds, which
-// have no drop shadow or effects.
+// `effects_next`; `cpu_draws`, whether the CPU draws the worlds, which
+// have no drop shadow or effects; `android`, whether the app runs on
+// Android, whose window rows the Display section leaves out; and the touch
+// overlay the Touch section sets: `touch_buttons`, whether it shows;
+// `touch_preset`, its layout as the sections show it, with its stepper's
+// actions as the scale's; `touch_scale` and `touch_sensitivity`, the
+// buttons' size and the aim's reach as percents, with their steppers'
+// actions as the scale's too; `touch_button_rows`, a row a button with its
+// label, whether it shows and the action that hides or shows it; and
+// `touch_screen`, whether a touch screen is there to play by finger.
 [[nodiscard]] rmlui::PageValues settings_values(const Settings& settings);
 
 // What the Display section's Screen stepper shows of the screens connected,
@@ -170,5 +178,13 @@ struct RendererChosen {
 // setting changed. None for any other action, and for a detail level out of
 // range.
 [[nodiscard]] std::optional<game::MatchLook> look_chosen(std::string_view action, const game::MatchLook& now);
+
+// The touch overlay one of the Touch section's steppers or button rows asks
+// for: `now` with its setting changed. None for any other action.
+[[nodiscard]] std::optional<Settings::Touch> touch_chosen(std::string_view action, const Settings::Touch& now);
+
+// Whether `action` is a press of the Touch section's Rearrange buttons
+// button, which brings the buttons up to drag in the next match.
+[[nodiscard]] bool touch_rearrange_pressed(std::string_view action);
 
 }  // namespace wh::app

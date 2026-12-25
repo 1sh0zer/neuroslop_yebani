@@ -24,6 +24,7 @@ constexpr auto NAMED_ACTIONS = std::to_array<NamedAction>({
     {.name = "section:display", .action = ChooseSection{.page = MenuPage::SETTINGS_DISPLAY}},
     {.name = "section:match", .action = ChooseSection{.page = MenuPage::SETTINGS_MATCH}},
     {.name = "section:sound", .action = ChooseSection{.page = MenuPage::SETTINGS_SOUND}},
+    {.name = "section:touch", .action = ChooseSection{.page = MenuPage::SETTINGS_TOUCH}},
     {.name = "section:controls", .action = ChooseSection{.page = MenuPage::SETTINGS_CONTROLS}},
     {.name = "settings:game-folder", .action = ChangeGameFolder{}},
     {.name = "settings:window:windowed", .action = SetWindow{.fullscreen = false}},

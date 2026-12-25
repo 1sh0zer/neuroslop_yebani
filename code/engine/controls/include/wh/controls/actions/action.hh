@@ -41,6 +41,9 @@ enum class Action : std::uint8_t {
     WEAPON_SETTING_8,
     WEAPON_SETTING_9,
     WEAPON_SETTING_10,
+    // The weapon's fuse or count one step back, as the digits set them: the
+    // touch overlay's, as WEAPON_SETTING_NEXT below is the gamepad's.
+    WEAPON_SETTING_PREVIOUS,
     BOUNCE_LOW,
     BOUNCE_HIGH,
     WEAPON_GROUP_0,

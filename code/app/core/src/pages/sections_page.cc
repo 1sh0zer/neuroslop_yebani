@@ -25,6 +25,7 @@ constexpr std::array SECTION_NAMES{
     SectionName{.page = menu::MenuPage::SETTINGS_DISPLAY, .title = "DISPLAY", .action = "section:display"},
     SectionName{.page = menu::MenuPage::SETTINGS_MATCH, .title = "MATCH", .action = "section:match"},
     SectionName{.page = menu::MenuPage::SETTINGS_SOUND, .title = "SOUND", .action = "section:sound"},
+    SectionName{.page = menu::MenuPage::SETTINGS_TOUCH, .title = "TOUCH", .action = "section:touch"},
     SectionName{.page = menu::MenuPage::SETTINGS_CONTROLS, .title = "CONTROLS", .action = "section:controls"},
 };
 

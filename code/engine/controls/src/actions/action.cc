@@ -39,6 +39,7 @@ constexpr std::array<ActionInfo, ACTION_COUNT> ACTIONS{{
     {Action::WEAPON_SETTING_8, "weapon_setting_8", Context::MATCH, ActionRule::FIRST_TRIGGER},
     {Action::WEAPON_SETTING_9, "weapon_setting_9", Context::MATCH, ActionRule::FIRST_TRIGGER},
     {Action::WEAPON_SETTING_10, "weapon_setting_10", Context::MATCH, ActionRule::FIRST_TRIGGER},
+    {Action::WEAPON_SETTING_PREVIOUS, "weapon_setting_previous", Context::MATCH, ActionRule::FIRST_TRIGGER},
     {Action::BOUNCE_LOW, "bounce_low", Context::MATCH, ActionRule::FIRST_TRIGGER},
     {Action::BOUNCE_HIGH, "bounce_high", Context::MATCH, ActionRule::FIRST_TRIGGER},
     {Action::WEAPON_GROUP_0, "weapon_group_0", Context::MATCH, ActionRule::FIRST_TRIGGER},

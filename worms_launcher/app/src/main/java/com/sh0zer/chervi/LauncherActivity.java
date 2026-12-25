@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -28,11 +29,22 @@ import org.libsdl.app.SDLActivity;
 public class LauncherActivity extends Activity {
     private static final int REQUEST_PERMISSION = 1001;
     private static final int REQUEST_MANAGE_STORAGE = 1002;
+    private WifiManager.MulticastLock multicastLock;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        // LAN games are found by multicast, which Wi-Fi drops without the
+        // lock: hold it from here until this activity goes, which covers
+        // the game playing over it.
+        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (wifi != null) {
+            multicastLock = wifi.createMulticastLock("wormhead-lan");
+            multicastLock.setReferenceCounted(false);
+            multicastLock.acquire();
+        }
         
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             getWindow().getAttributes().layoutInDisplayCutoutMode =
@@ -183,5 +195,13 @@ public class LauncherActivity extends Activity {
                 return false;
             }
         });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (multicastLock != null && multicastLock.isHeld()) {
+            multicastLock.release();
+        }
+        super.onDestroy();
     }
 }

@@ -25,6 +25,11 @@ std::expected<Window, std::string> create_window(const char* title, int width, i
 
     if (mode == WindowMode::FULLSCREEN) {
         flags |= SDL_WINDOW_FULLSCREEN;
+#ifdef __ANDROID__
+        // The phone's fullscreen is the window itself borderless over the
+        // whole screen; the system bars are hidden by the activity.
+        flags |= SDL_WINDOW_BORDERLESS;
+#endif
     }
 
     const SDL_PropertiesID properties = SDL_CreateProperties();
@@ -122,6 +127,26 @@ std::expected<void, std::string> hold_mouse(const Window& window, bool held) {
     }
 
     return {};
+}
+
+float pixel_density(const Window& window) {
+    // SDL counts a high-density display's pixels against its window points.
+    const float density = SDL_GetWindowPixelDensity(window.get());
+    return density > 0.0F ? density : 1.0F;
+}
+
+SafeArea safe_area(const Window& window) {
+    SDL_Rect area{};
+    if (!SDL_GetWindowSafeArea(window.get(), &area)) {
+        const auto size = window_pixel_size(window.get()).value_or(PixelSize{});
+        return {.x = 0, .y = 0, .width = size.width, .height = size.height};
+    }
+
+    // SDL gives the area in window coordinates; the fingers and the pictures
+    // are in pixels.
+    const float density = pixel_density(window);
+    const auto scaled = [density](int side) { return static_cast<int>(static_cast<float>(side) * density); };
+    return {.x = scaled(area.x), .y = scaled(area.y), .width = scaled(area.w), .height = scaled(area.h)};
 }
 
 std::optional<float> refresh_rate(const Window& window) {

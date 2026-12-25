@@ -50,6 +50,8 @@ add_library(wh-controls STATIC
     include/wh/controls/events/pointer_button_event.hh
     include/wh/controls/events/pointer_motion.hh
     include/wh/controls/events/text_event.hh
+    include/wh/controls/events/touch_button.hh
+    include/wh/controls/events/touch_button_event.hh
     include/wh/controls/events/wheel_event.hh
     include/wh/controls/focus/focus_handle.hh
     include/wh/controls/focus/focus_stack.hh

@@ -24,7 +24,7 @@ lit stepper, which sets `about` as it takes the focus; the scale in use,
 another than the one chosen; and the GPU driver running, `renderer_now`.
 The page opens with the focus on the window's.
 -->
-<body template="menu" class="on-settings section-display" open-focus="window">
+<body template="menu" class="on-settings section-display" open-focus="window vsync">
 <div class="page-head">
 <div class="page-name">
 <div class="page-title">Settings</div>
@@ -32,9 +32,9 @@ The page opens with the focus on the window's.
 </div>
 <div class="window-drop beside-card" data-model="settings">
 <div class="window-face">
-<div class="window-head"><div class="window-title">Display</div><div class="note">6 settings</div></div>
+<div class="window-head"><div class="window-title">Display</div><div class="note" data-if="!android">6 settings</div><div class="note" data-if="android">4 settings</div></div>
 <div class="well">
-<div class="setting" focus-lights="">
+<div class="setting" focus-lights="" data-if="!android">
 <div class="setting-text">Window</div>
 <div id="window" class="face stepper" focus-shows="settings.about=window" action-hint="Change" data-attr-action="fullscreen ? 'settings:window:windowed' : 'settings:window:fullscreen'" data-attr-step-left="fullscreen ? 'settings:window:windowed' : ''" data-attr-step-right="fullscreen ? '' : 'settings:window:fullscreen'">
 <div class="step-arrow" data-class-end="!fullscreen" data-attr-action="fullscreen ? 'settings:window:windowed' : ''" data-attr-sound="fullscreen ? 'click' : 'refused'">‹</div>
@@ -58,7 +58,7 @@ The page opens with the focus on the window's.
 <div class="step-arrow" data-class-end="vsync" data-attr-action="vsync ? '' : 'settings:vsync:on'" data-attr-sound="vsync ? 'refused' : 'click'">›</div>
 </div>
 </div>
-<div class="setting" focus-lights="">
+<div class="setting" focus-lights="" data-if="!android">
 <div class="setting-text">Screen</div>
 <div id="screen" class="face stepper" focus-shows="settings.about=screen" action-hint="Change" data-attr-action="screen_next" data-attr-step-left="screen_less" data-attr-step-right="screen_more">
 <div class="step-arrow" data-class-end="screen_less == ''" data-attr-action="screen_less" data-attr-sound="screen_less == '' ? 'refused' : 'click'">‹</div>

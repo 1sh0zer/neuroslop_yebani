@@ -85,6 +85,8 @@ const char* page_file(menu::MenuPage page) {
         return "pages/settings-match.rml";
     case menu::MenuPage::SETTINGS_SOUND:
         return "pages/settings-sound.rml";
+    case menu::MenuPage::SETTINGS_TOUCH:
+        return "pages/settings-touch.rml";
     case menu::MenuPage::SETTINGS_CONTROLS:
         return "pages/settings-controls.rml";
     case menu::MenuPage::WELCOME:

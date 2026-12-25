@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -40,8 +41,8 @@ constexpr unsigned char UTF8_CONTINUATION_BITS = 0xC0;
 constexpr unsigned char UTF8_CONTINUATION = 0x80;
 
 // The file's tables, each holding its own values.
-constexpr std::array<std::string_view, 8> TABLES{"window", "sound",   "ui",    "game",
-                                                 "player", "hosting", "match", "controls"};
+constexpr std::array<std::string_view, 9> TABLES{"window", "sound",   "ui",    "game",     "player",
+                                                 "hosting", "match", "touch", "controls"};
 
 // Each volume's name and where Settings::Sound keeps it.
 struct VolumeField {
@@ -109,6 +110,44 @@ constexpr bool scales_in_order() {
 static_assert(scales_in_order());
 
 const ScaleField& field_of(Settings::UI::Scale scale) { return SCALE_FIELDS.at(static_cast<std::size_t>(scale)); }
+
+// Each preset's name in the file and its title on the Touch section, in the
+// order of Settings::Touch::Preset, which indexes it.
+struct PresetField {
+    Settings::Touch::Preset preset;
+    std::string_view name;
+    std::string_view title;
+};
+
+constexpr std::array PRESET_FIELDS{
+    PresetField{
+        .preset = Settings::Touch::Preset::RIGHT_HANDED, .name = "right-handed", .title = "Right-handed"},
+    PresetField{.preset = Settings::Touch::Preset::LEFT_HANDED, .name = "left-handed", .title = "Left-handed"},
+    PresetField{.preset = Settings::Touch::Preset::COMPACT, .name = "compact", .title = "Compact"},
+    PresetField{.preset = Settings::Touch::Preset::OFF, .name = "off", .title = "Off"},
+};
+
+static_assert(PRESET_FIELDS.size() == Settings::Touch::PRESETS.size());
+
+constexpr bool presets_in_order() {
+    for (std::size_t index = 0; index < PRESET_FIELDS.size(); ++index) {
+        if (static_cast<std::size_t>(PRESET_FIELDS.at(index).preset) != index ||
+            Settings::Touch::PRESETS.at(index) != PRESET_FIELDS.at(index).preset) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static_assert(presets_in_order());
+
+const PresetField& field_of(Settings::Touch::Preset preset) {
+    return PRESET_FIELDS.at(static_cast<std::size_t>(preset));
+}
+
+// The file's name for each touch button is Settings::Touch::BUTTON_NAMES,
+// in controls::TouchButton order: where that button was dragged to.
 
 const VolumeField& field_of(Settings::Sound::Volume which) { return VOLUME_FIELDS.at(static_cast<std::size_t>(which)); }
 
@@ -207,6 +246,87 @@ Settings::UI::Scale scale(const toml::table& table, std::string_view path, Setti
     spdlog::warn("settings: {} should be \"automatic\", \"1x\", \"1.5x\", \"2x\", \"2.5x\" or \"3x\"; using {}", path,
                  fallback_name);
     return fallback;
+}
+
+int percent(const toml::table& table, std::string_view path, int fallback) {
+    if (missing(table, path, fallback)) {
+        return fallback;
+    }
+
+    const std::optional<std::int64_t> value = table.at_path(path).value_exact<std::int64_t>();
+    if (value && *value >= Settings::Touch::MIN_PERCENT && *value <= Settings::Touch::MAX_PERCENT) {
+        return static_cast<int>(*value);
+    }
+
+    spdlog::warn("settings: {} should be a whole number from {} to {}; using {}", path,
+                 Settings::Touch::MIN_PERCENT, Settings::Touch::MAX_PERCENT, fallback);
+    return fallback;
+}
+
+// Which touch buttons show, as a bitmask over controls::TouchButton.
+std::uint32_t visible_buttons(const toml::table& table, std::string_view path, std::uint32_t fallback) {
+    constexpr std::int64_t MOST = 0x3FFFF;
+    if (missing(table, path, fallback)) {
+        return fallback;
+    }
+
+    const std::optional<std::int64_t> value = table.at_path(path).value_exact<std::int64_t>();
+    if (value && *value >= 0 && *value <= MOST) {
+        return static_cast<std::uint32_t>(*value);
+    }
+
+    spdlog::warn("settings: {} should be a whole number from 0 to {}; using {}", path, MOST, fallback);
+    return fallback;
+}
+
+Settings::Touch::Preset preset(const toml::table& table, std::string_view path, Settings::Touch::Preset fallback) {
+    const std::string_view fallback_name = Settings::Touch::name(fallback);
+    if (missing(table, path, fallback_name)) {
+        return fallback;
+    }
+
+    const std::optional<std::string> text = table.at_path(path).value_exact<std::string>();
+    if (text) {
+        const auto named = std::ranges::find(PRESET_FIELDS, *text, &PresetField::name);
+        if (named != PRESET_FIELDS.end()) {
+            return named->preset;
+        }
+    }
+
+    spdlog::warn("settings: {} should be \"right-handed\", \"left-handed\", \"compact\" or \"off\"; using {}", path,
+                 fallback_name);
+    return fallback;
+}
+
+// Where the button at `path` was dragged to, a fraction of the window's
+// width and height as "x,y"; none where the file has none, which is where
+// the preset puts it and no mistake to warn of.
+std::optional<std::pair<float, float>> place(const toml::table& table, std::string_view path) {
+    const auto node = table.at_path(path);
+    if (!node) {
+        return std::nullopt;
+    }
+
+    const std::optional<std::string> text = node.value_exact<std::string>();
+    if (text) {
+        if (const std::size_t comma = text->find(','); comma != std::string::npos) {
+            float x = 0.0F;
+            float y = 0.0F;
+            const char* const first_begin = text->data();
+            const char* const first_end = first_begin + comma;
+            const char* const second_begin = first_end + 1;
+            const char* const last = text->data() + text->size();
+            const std::from_chars_result x_parsed = std::from_chars(first_begin, first_end, x);
+            const std::from_chars_result y_parsed = std::from_chars(second_begin, last, y);
+            if (x_parsed.ec == std::errc{} && x_parsed.ptr == first_end && y_parsed.ec == std::errc{} &&
+                y_parsed.ptr == last && x >= 0.0F && x <= 1.0F && y >= 0.0F && y <= 1.0F) {
+                return std::pair{x, y};
+            }
+        }
+    }
+
+    spdlog::warn("settings: {} should be two fractions between 0 and 1, as \"0.905,0.78\"; using none", path);
+    return std::nullopt;
 }
 
 // The settings file's names for the backends.
@@ -331,6 +451,16 @@ toml::table changed_bindings(const controls::BindingSet& set) {
 
 std::string_view Settings::UI::name(Scale scale) { return field_of(scale).name; }
 
+std::string_view Settings::Touch::name(Preset preset) { return field_of(preset).name; }
+
+std::string_view Settings::Touch::title(Preset preset) { return field_of(preset).title; }
+
+int Settings::Touch::held_percent(int percent) { return std::clamp(percent, MIN_PERCENT, MAX_PERCENT); }
+
+std::string_view Settings::Touch::button_name(controls::TouchButton button) {
+    return BUTTON_NAMES.at(static_cast<std::size_t>(button));
+}
+
 std::optional<float> Settings::UI::pixels_a_dp(Scale scale) { return field_of(scale).pixels_a_dp; }
 
 std::string_view Settings::Sound::name(Volume which) { return field_of(which).name; }
@@ -408,6 +538,17 @@ Settings Settings::load(const std::filesystem::path& file) {
     settings.match.particles = flag(table, "match.particles", look.particles);
     settings.match.bloom = flag(table, "match.bloom", look.bloom);
     settings.match.energy_bars = flag(table, "match.energy_bars", look.energy_bars);
+    settings.touch.enabled = flag(table, "touch.enabled", Touch{}.enabled);
+    settings.touch.preset = preset(table, "touch.preset", Touch{}.preset);
+    settings.touch.scale_percent = percent(table, "touch.scale_percent", Touch{}.scale_percent);
+    settings.touch.sensitivity_percent = percent(table, "touch.sensitivity_percent", Touch{}.sensitivity_percent);
+    settings.touch.visible = visible_buttons(table, "touch.visible", Touch{}.visible);
+
+    for (std::size_t index = 0; index < controls::TOUCH_BUTTON_COUNT; ++index) {
+        settings.touch.custom.at(index) =
+            place(table, std::format("touch.{}", Touch::BUTTON_NAMES.at(index)));
+    }
+
     settings.controls.bindings = bindings(table);
     return settings;
 }
@@ -432,6 +573,20 @@ std::expected<void, std::string> Settings::save(const std::filesystem::path& fil
     }
 
     volumes.insert("in_background", sound.in_background);
+
+    toml::table touch_places{
+        {"enabled", touch.enabled},
+        {"preset", Touch::name(touch.preset)},
+        {"scale_percent", touch.scale_percent},
+        {"sensitivity_percent", touch.sensitivity_percent},
+        {"visible", static_cast<std::int64_t>(touch.visible)},
+    };
+    for (std::size_t index = 0; index < controls::TOUCH_BUTTON_COUNT; ++index) {
+        if (const auto& custom = touch.custom.at(index)) {
+            touch_places.insert(Touch::BUTTON_NAMES.at(index),
+                                std::format("{:.4f},{:.4f}", custom->first, custom->second));
+        }
+    }
 
     // Strings in double quotes with escapes, every time: a Windows path is full of
     // backslashes, and the formatter would otherwise pick its own kind of string.
@@ -475,6 +630,7 @@ std::expected<void, std::string> Settings::save(const std::filesystem::path& fil
                 {"energy_bars", match.energy_bars},
             },
         },
+        {"touch", std::move(touch_places)},
     };
 
     // Only what was changed, which a first run has none of.

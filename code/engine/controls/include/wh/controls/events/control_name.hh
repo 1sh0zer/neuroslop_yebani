@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A control's name in a bindings file: a key by its position ("Left",
 // "Grave", "LeftShift", "Key#E8" for a key without a name), "Mouse.Left",
-// "Gamepad.South", or an axis direction ("Gamepad.LeftX-", "Gamepad.RightTrigger+").
+// "Gamepad.South", an axis direction ("Gamepad.LeftX-", "Gamepad.RightTrigger+"),
+// or a touch overlay button ("Touch.Fire").
 #pragma once
 
 #include <wh/controls/events/control.hh>

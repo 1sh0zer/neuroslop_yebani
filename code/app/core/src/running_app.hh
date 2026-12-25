@@ -35,6 +35,8 @@
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/game_input.hh>
 #include <wh/game/match/match.hh>
+#include <wh/game/match/touch_input.hh>
+#include <wh/game/match/touch_layout.hh>
 #include <wh/game/match/match_loading.hh>
 #include <wh/game/match/match_look.hh>
 #include <wh/game/match/match_statistics.hh>
@@ -178,6 +180,16 @@ private:
     void handle(const sdl::FolderChosen& chosen);
     void handle(const sdl::DialogCancelled& cancelled);
     void handle(const sdl::DialogFailed& failed);
+    void handle(const sdl::FingerDown& down);
+    void handle(const sdl::FingerMoved& moved);
+    void handle(const sdl::FingerUp& up);
+    void handle(const sdl::FingerCanceled& canceled);
+    void handle(const sdl::AppWillEnterBackground& background);
+    void handle(const sdl::AppDidEnterBackground& background);
+    void handle(const sdl::AppWillEnterForeground& foreground);
+    void handle(const sdl::AppDidEnterForeground& foreground);
+    void handle(const sdl::AppLowMemory& low_memory);
+    void handle(const sdl::AppTerminating& terminating);
 
     // What the last event made the interface ask for: the sounds of the
     // pages and of the menu's own keys played, and the pages' actions
@@ -445,12 +457,41 @@ private:
     // shown on the Display section once it changes.
     void update_ui(const sdl::PixelSize& size);
 
+    // The touch overlay's layout as the settings keep it, and the window
+    // as it is for laying it out: its pixels, the density its buttons take
+    // (from its short side, so a button keeps its size at any resolution),
+    // and the part of it a finger can reach.
+    [[nodiscard]] game::TouchLayoutConfig touch_layout() const;
+    [[nodiscard]] game::TouchMetrics touch_metrics() const;
+    // Whether the overlay shows: a touch screen is there, and the settings
+    // have it on with buttons to show.
+    [[nodiscard]] bool touch_active() const;
+    // The overlay shown over a match and laid out where the buttons lie,
+    // the interface told whose fingers they are, and a rearrangement asked
+    // for taken up; once a frame, from follow_screen.
+    void follow_touch();
+    // A finger the interface didn't take, in a match: the buttons, the aim
+    // and the zoom put where the match reads them, and the buttons lit as
+    // their fingers hold them; in a rearrangement, the button dragged.
+    void route_touch(const sdl::Event& event);
+    void apply_touch_frame(const game::TouchFrame& frame);
+    // The touch buttons let go, for when the match ends or the screen
+    // changes: what TouchInput held, sent and unlit.
+    void release_touch();
+    // The Touch section's settings kept and shown, and the rearranging of
+    // the buttons asked for, to start with the next match.
+    void set_touch_settings(const Settings::Touch& touch);
+    void rearrange_touch();
+
     // The hints show the gamepad's buttons when `pad`, else the keys.
     void use_pad(bool pad);
     // Whether the interface took SDL's event: the screen or a page used what
     // it is to the interface, or the interface holds the input.
     template <typename Happened>
     bool to_interface(const Happened& happened);
+    // One interface event put where it goes: the screen's own hearing of
+    // it first, then the pages'; whether either took it.
+    bool interface_event(const ui::Event& event);
     // The same for a gamepad's event. On the HUD the game has the gamepads,
     // so a direction pressed there doesn't repeat, not even into a menu that
     // opens while it's held.
@@ -587,6 +628,22 @@ private:
     sdl::FolderDialog folder_dialog_;
     AppSound sound_;
     game::GameInput game_input_;
+    // The match's touch overlay: the fingers the interface didn't take,
+    // read against the layout the settings keep. Whether a touch screen is
+    // there, the page as shown, its buttons as placed, and a rearrangement
+    // under way: the finger dragging a button and where in it the finger
+    // took it, in the window's pixels.
+    game::TouchInput touch_input_;
+    bool touch_capable_ = false;
+    bool touch_overlay_shown_ = false;
+    std::vector<game::TouchButtonRect> touch_rects_;
+    std::optional<game::TouchButtonRect> touch_done_rect_;
+    bool touch_edit_pending_ = false;
+    bool touch_editing_ = false;
+    std::optional<std::int64_t> edit_finger_;
+    std::optional<controls::TouchButton> edit_button_;
+    float edit_offset_x_ = 0.0F;
+    float edit_offset_y_ = 0.0F;
     // The window holds the mouse for a match this machine plays, and takes
     // typed text for its chat line.
     bool mouse_held_ = false;

@@ -15,13 +15,20 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <deque>
+#include <map>
 #include <optional>
+#include <utility>
 
 namespace wh::sdl {
 
 namespace {
 
 constexpr float UNSCALED = 1.0F;
+// The size a finger's normalized place is taken over when SDL names no
+// window for it, as the match's own first size.
+constexpr int FALLBACK_WIDTH = 1280;
+constexpr int FALLBACK_HEIGHT = 720;
 
 Modifiers modifiers(std::uint32_t held) {
     return {.shift = (held & SDL_KMOD_SHIFT) != 0,
@@ -34,7 +41,11 @@ Modifiers modifiers(std::uint32_t held) {
 }
 
 KeyChanged key_changed(const SDL_KeyboardEvent& changed) {
-    return {.key = changed.scancode,
+    // Android's Back button is the host's way back, as Escape is the
+    // keyboard's: the menu goes back by it, and a match pauses by it.
+    const SDL_Scancode scancode =
+        changed.scancode == SDL_SCANCODE_AC_BACK ? SDL_SCANCODE_ESCAPE : changed.scancode;
+    return {.key = scancode,
             .layout_key = changed.key,
             .down = changed.down,
             .repeat = changed.repeat,
@@ -79,6 +90,123 @@ MouseWheel mouse_wheel(const SDL_MouseWheelEvent& turned) {
             .modifiers = modifiers(SDL_GetModState())};
 }
 
+// The window's size in pixels, for turning a finger's normalized place into
+// the pixels the mouse events carry.
+std::pair<int, int> window_pixels(SDL_WindowID id) {
+    SDL_Window* const window = SDL_GetWindowFromID(id);
+    int width = 0;
+    int height = 0;
+    if (window != nullptr && SDL_GetWindowSizeInPixels(window, &width, &height) && width > 0 && height > 0) {
+        return {width, height};
+    }
+
+    return {FALLBACK_WIDTH, FALLBACK_HEIGHT};
+}
+
+// Each finger's last normalized place, for the move since it was last
+// reported.
+std::map<std::int64_t, std::pair<float, float>>& finger_places() {
+    static std::map<std::int64_t, std::pair<float, float>> places;
+    return places;
+}
+
+FingerDown finger_down(const SDL_TouchFingerEvent& down) {
+    const auto [width, height] = window_pixels(down.windowID);
+    finger_places()[down.fingerID] = {down.x, down.y};
+    return {.finger_id = static_cast<std::int64_t>(down.fingerID),
+            .x = down.x * static_cast<float>(width),
+            .y = down.y * static_cast<float>(height),
+            .pressure = down.pressure,
+            .time_ms = SDL_GetTicks()};
+}
+
+FingerMoved finger_moved(const SDL_TouchFingerEvent& moved) {
+    const auto [width, height] = window_pixels(moved.windowID);
+    const auto& places = finger_places();
+    const auto last = places.find(moved.fingerID);
+    const float from_x = last != places.end() ? last->second.first : moved.x - moved.dx;
+    const float from_y = last != places.end() ? last->second.second : moved.y - moved.dy;
+    finger_places()[moved.fingerID] = {moved.x, moved.y};
+    return {.finger_id = static_cast<std::int64_t>(moved.fingerID),
+            .x = moved.x * static_cast<float>(width),
+            .y = moved.y * static_cast<float>(height),
+            .dx = (moved.x - from_x) * static_cast<float>(width),
+            .dy = (moved.y - from_y) * static_cast<float>(height),
+            .pressure = moved.pressure,
+            .time_ms = SDL_GetTicks()};
+}
+
+FingerUp finger_up(const SDL_TouchFingerEvent& up) {
+    const auto [width, height] = window_pixels(up.windowID);
+    finger_places().erase(up.fingerID);
+    return {.finger_id = static_cast<std::int64_t>(up.fingerID),
+            .x = up.x * static_cast<float>(width),
+            .y = up.y * static_cast<float>(height),
+            .time_ms = SDL_GetTicks()};
+}
+
+FingerCanceled finger_canceled(const SDL_TouchFingerEvent& canceled) {
+    const auto [width, height] = window_pixels(canceled.windowID);
+    finger_places().erase(canceled.fingerID);
+    return {.finger_id = static_cast<std::int64_t>(canceled.fingerID),
+            .x = canceled.x * static_cast<float>(width),
+            .y = canceled.y * static_cast<float>(height),
+            .time_ms = SDL_GetTicks()};
+}
+
+// The application's own events, as the watch below collects them: on Android
+// and iOS SDL sends them to the watch, not the queue the polls read.
+std::deque<Event>& app_events() {
+    static std::deque<Event> events;
+    return events;
+}
+
+bool app_event_watch(void* /*userdata*/, SDL_Event* event) {
+    switch (event->type) {
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        app_events().push_back(AppWillEnterBackground{});
+        break;
+    case SDL_EVENT_DID_ENTER_BACKGROUND:
+        app_events().push_back(AppDidEnterBackground{});
+        break;
+    case SDL_EVENT_WILL_ENTER_FOREGROUND:
+        app_events().push_back(AppWillEnterForeground{});
+        break;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        app_events().push_back(AppDidEnterForeground{});
+        break;
+    case SDL_EVENT_LOW_MEMORY:
+        app_events().push_back(AppLowMemory{});
+        break;
+    case SDL_EVENT_TERMINATING:
+        app_events().push_back(AppTerminating{});
+        break;
+    default:
+        break;
+    }
+
+    return true;
+}
+
+void ensure_app_watch() {
+    static const bool watched = [] {
+        SDL_AddEventWatch(app_event_watch, nullptr);
+        return true;
+    }();
+    static_cast<void>(watched);
+}
+
+std::optional<Event> take_app_event() {
+    ensure_app_watch();
+    if (app_events().empty()) {
+        return std::nullopt;
+    }
+
+    Event happened = app_events().front();
+    app_events().pop_front();
+    return happened;
+}
+
 // The event SDL's event is, for the events every poll knows.
 std::optional<Event> event_of(const SDL_Event& event) {
     switch (event.type) {
@@ -119,9 +247,20 @@ std::optional<Event> event_of(const SDL_Event& event) {
         return mouse_wheel(event.wheel);
     case SDL_EVENT_WINDOW_MOUSE_LEAVE:
         return MouseLeft{};
+    case SDL_EVENT_FINGER_DOWN:
+        return finger_down(event.tfinger);
+    case SDL_EVENT_FINGER_MOTION:
+        return finger_moved(event.tfinger);
+    case SDL_EVENT_FINGER_UP:
+        return finger_up(event.tfinger);
+    case SDL_EVENT_FINGER_CANCELED:
+        return finger_canceled(event.tfinger);
     default:
         break;
     }
+
+    // The application's events come through the watch (app_events above), so
+    // one the queue also holds is not read twice.
 
     // Registered, so no case of its own.
     const std::uint32_t answered = folder_dialog_answered_type();
@@ -153,6 +292,10 @@ std::uint32_t folder_dialog_answered_type() {
 }
 
 std::optional<Event> poll_event() {
+    if (auto happened = take_app_event()) {
+        return happened;
+    }
+
     SDL_Event event{};
     while (SDL_PollEvent(&event)) {
         if (auto happened = event_of(event)) {
@@ -164,6 +307,10 @@ std::optional<Event> poll_event() {
 }
 
 std::optional<Event> poll_event(Gamepads& gamepads) {
+    if (auto happened = take_app_event()) {
+        return happened;
+    }
+
     SDL_Event event{};
     while (SDL_PollEvent(&event)) {
         if (auto happened = from_a_gamepad(event) ? gamepads.gamepad_event(event) : event_of(event)) {
@@ -193,10 +340,13 @@ std::optional<Event> wait_event(Gamepads& gamepads, std::optional<std::uint64_t>
     };
 
     SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");
-    std::optional<Event> happened;
+    std::optional<Event> happened = take_app_event();
     SDL_Event event{};
     while (!happened && waited(event)) {
         happened = from_a_gamepad(event) ? gamepads.gamepad_event(event) : event_of(event);
+        if (!happened) {
+            happened = take_app_event();
+        }
     }
 
     SDL_ResetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS);

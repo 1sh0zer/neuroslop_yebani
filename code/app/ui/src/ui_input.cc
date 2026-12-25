@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <iterator>
 #include <ranges>
 #include <utility>
@@ -215,6 +216,171 @@ std::vector<Event> UIInput::apply(const sdl::MouseWheel& turned) {
 }
 
 std::vector<Event> UIInput::apply(const sdl::MouseLeft& /*left*/) { return {PointerLeft{}}; }
+
+namespace {
+
+float distance(float x1, float y1, float x2, float y2) { return std::hypot(x2 - x1, y2 - y1); }
+
+}  // namespace
+
+std::vector<Event> UIInput::apply(const sdl::FingerDown& down) {
+    // Where no menu is up the match's touch overlay owns the fingers, and
+    // the pointer hears nothing of them.
+    if (!menu_active_) {
+        return {};
+    }
+
+    touches_[down.finger_id] = {.x = down.x, .y = down.y, .start_x = down.x, .start_y = down.y, .down_ms = down.time_ms};
+    if (!primary_) {
+        primary_ = down.finger_id;
+        return {PointerMoved{.x = down.x, .y = down.y},
+                PointerButtonChanged{.button = PointerButton::LEFT, .down = true, .x = down.x, .y = down.y}};
+    }
+
+    if (!secondary_ && primary_ && *primary_ != down.finger_id) {
+        secondary_ = down.finger_id;
+        const Finger& first = touches_.at(*primary_);
+        pinch_last_ = distance(first.x, first.y, down.x, down.y);
+        pinch_base_ = pinch_last_;
+        pinching_ = false;
+    }
+
+    return {};
+}
+
+std::vector<Event> UIInput::apply(const sdl::FingerMoved& moved) {
+    if (!menu_active_) {
+        return {};
+    }
+
+    const auto found = touches_.find(moved.finger_id);
+    if (found == touches_.end()) {
+        return {};
+    }
+
+    found->second.x = moved.x;
+    found->second.y = moved.y;
+
+    // Two fingers: spreading and closing is the wheel, and neither finger
+    // drags the pointer while it lasts.
+    if (secondary_ && primary_ && touches_.contains(*primary_) && touches_.contains(*secondary_) &&
+        (moved.finger_id == *primary_ || moved.finger_id == *secondary_)) {
+        const Finger& first = touches_.at(*primary_);
+        const Finger& second = touches_.at(*secondary_);
+        const float now = distance(first.x, first.y, second.x, second.y);
+        const float delta = now - pinch_last_;
+        pinch_last_ = now;
+        // Until the fingers have plainly spread or closed, the second may
+        // only be resting or tapping: the first still aims, unsaid.
+        if (!pinching_) {
+            if (std::abs(now - pinch_base_) <= slop()) {
+                return {PointerMoved{.x = first.x, .y = first.y}};
+            }
+
+            pinching_ = true;
+        }
+        // Away from the user is spread fingers, as the wheel turns away.
+        return {PointerWheel{.y = delta / notch()}};
+    }
+
+    if (!primary_ || moved.finger_id != *primary_) {
+        return {};
+    }
+
+    std::vector<Event> events{PointerMoved{.x = moved.x, .y = moved.y}};
+    // In a menu a drag scrolls the page under the finger as it drags what
+    // is there; in a match it aims and must not zoom.
+    if (menu_active_) {
+        drag_wheel_ += moved.dy;
+        if (std::abs(drag_wheel_) >= slop()) {
+            events.push_back(PointerWheel{.y = -drag_wheel_ / notch()});
+            drag_wheel_ = 0.0F;
+        }
+    }
+
+    return events;
+}
+
+std::vector<Event> UIInput::apply(const sdl::FingerUp& up) { return lift_finger(up.finger_id); }
+
+std::vector<Event> UIInput::apply(const sdl::FingerCanceled& canceled) { return lift_finger(canceled.finger_id); }
+
+std::vector<Event> UIInput::lift_finger(std::int64_t finger_id) {
+    if (!menu_active_) {
+        return {};
+    }
+
+    const auto found = touches_.find(finger_id);
+    if (found == touches_.end()) {
+        return {};
+    }
+
+    const Finger lifted = found->second;
+    touches_.erase(found);
+    if (secondary_ && *secondary_ == finger_id) {
+        secondary_.reset();
+        pinching_ = false;
+    }
+
+    if (!primary_ || *primary_ != finger_id) {
+        return {};
+    }
+
+    primary_.reset();
+    drag_wheel_ = 0.0F;
+    std::vector<Event> events;
+    if (lifted.long_pressed) {
+        events.push_back(PointerButtonChanged{
+            .button = PointerButton::RIGHT, .down = false, .x = lifted.x, .y = lifted.y});
+    }
+
+    events.push_back(
+        PointerButtonChanged{.button = PointerButton::LEFT, .down = false, .x = lifted.x, .y = lifted.y});
+    // The finger still down is the pointer now, without a press of its own:
+    // where it is, no button.
+    if (!touches_.empty()) {
+        primary_ = touches_.begin()->first;
+        if (secondary_ && *secondary_ == *primary_) {
+            secondary_.reset();
+        }
+
+        const Finger& next = touches_.begin()->second;
+        events.push_back(PointerMoved{.x = next.x, .y = next.y});
+    }
+
+    return events;
+}
+
+std::optional<Event> UIInput::touch_timeout(std::uint64_t now) {
+    if (!menu_active_ || !primary_) {
+        return std::nullopt;
+    }
+
+    Finger& finger = touches_.at(*primary_);
+    if (finger.long_pressed || now < finger.down_ms + LONG_PRESS_MS ||
+        distance(finger.x, finger.y, finger.start_x, finger.start_y) >= slop()) {
+        return std::nullopt;
+    }
+
+    finger.long_pressed = true;
+    return PointerButtonChanged{.button = PointerButton::RIGHT, .down = true, .x = finger.x, .y = finger.y};
+}
+
+void UIInput::set_touch(bool held, float density) {
+    menu_active_ = held;
+    if (!held) {
+        // A menu closing under a resting finger leaves the match's overlay
+        // with it: forget the pointer's fingers, so no release is owed.
+        touches_.clear();
+        primary_.reset();
+        secondary_.reset();
+        pinching_ = false;
+        drag_wheel_ = 0.0F;
+    }
+    if (density > 0.0F) {
+        density_ = density;
+    }
+}
 
 std::vector<Event> UIInput::apply(const sdl::GamepadButtonChanged& changed) {
     const auto action = action_of(changed.button);

@@ -7,6 +7,7 @@
 #include <wh/sdl/window/video.hh>
 
 #include <SDL3/SDL_gpu.h>
+#include <SDL3/SDL_properties.h>
 
 #include <expected>
 #include <string>
@@ -44,7 +45,31 @@ std::vector<std::string> gpu_drivers() {
 std::expected<GpuDevice, std::string> create_gpu_device(std::string_view driver) {
     // SDL takes a null-terminated name.
     const std::string name(driver);
-    GpuDevice device(SDL_CreateGPUDevice(SHADER_FORMATS, GPU_DEBUG_LAYER, name.empty() ? nullptr : name.c_str()));
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    if (properties == 0) {
+        return std::unexpected(last_error());
+    }
+
+    if (!name.empty()) {
+        SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, name.c_str());
+    }
+
+    SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, GPU_DEBUG_LAYER);
+    SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, true);
+    SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
+
+#ifdef __ANDROID__
+    // A device may only translate Vulkan over its GLES there (ANGLE), which
+    // is no hardware Vulkan device to SDL: take it rather than run nothing.
+    // This SDL has no OpenGL GPU driver; Vulkan by translation is the GLES
+    // way in, and where even that is absent the caller says why it stops.
+    SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_VULKAN_REQUIRE_HARDWARE_ACCELERATION_BOOLEAN, false);
+#endif
+
+    GpuDevice device(SDL_CreateGPUDeviceWithProperties(properties));
+    SDL_DestroyProperties(properties);
+    // The properties described the formats to support, as the name did.
     if (!device) {
         return std::unexpected(last_error());
     }

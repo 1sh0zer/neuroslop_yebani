@@ -361,3 +361,24 @@ TEST_CASE("accepting, going back, the tabs and the page's extra actions never re
     CHECK_FALSE(input.repeat(START).has_value());
     CHECK_FALSE(input.repeat(START + 10000).has_value());
 }
+
+TEST_CASE("fingers reach the interface only while a menu is up", "[ui]") {
+    UIInput input;
+    const sdl::FingerDown down{.finger_id = 1, .x = 100.0F, .y = 100.0F, .time_ms = START};
+    // No menu up: the match's touch overlay has the finger, not the pointer.
+    CHECK(input.apply(down).empty());
+    CHECK_FALSE(input.touch_timeout(START + 1000).has_value());
+
+    input.set_touch(true, 2.0F);
+    const auto pressed = input.apply(down);
+    REQUIRE(pressed.size() == 2);
+    const auto* button = std::get_if<PointerButtonChanged>(&pressed.at(1));
+    REQUIRE(button != nullptr);
+    CHECK(button->button == PointerButton::LEFT);
+    CHECK(button->down);
+
+    // The menu closes under the finger: no release is owed to it.
+    input.set_touch(false, 0.0F);
+    CHECK(input.apply(sdl::FingerUp{.finger_id = 1, .x = 100.0F, .y = 100.0F}).empty());
+    CHECK_FALSE(input.touch_timeout(START + 1000).has_value());
+}

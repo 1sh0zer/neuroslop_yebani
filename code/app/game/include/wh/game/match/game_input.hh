@@ -44,6 +44,11 @@ public:
     void apply(const sdl::GamepadConnected& connected);
     void apply(const sdl::GamepadButtonChanged& changed);
     void apply(const sdl::GamepadAxisMoved& moved);
+    // A touch overlay button, as the player pressed or let go of it.
+    void apply(const controls::TouchButtonEvent& pressed);
+    // The pointer's motion by `dx` by `dy`, in the window's pixels, with the
+    // carried fractions of the mouse's whole pixels: a touch drag aims here.
+    void apply_pointer_motion(float dx, float dy);
 
     [[nodiscard]] const controls::Devices& devices() const { return devices_; }
 

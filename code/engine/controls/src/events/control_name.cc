@@ -139,8 +139,14 @@ constexpr std::array<std::string_view, GAMEPAD_BUTTON_COUNT> GAMEPAD_BUTTON_NAME
 constexpr std::array<std::string_view, GAMEPAD_AXIS_COUNT> GAMEPAD_AXIS_NAMES{"LeftX",  "LeftY",       "RightX",
                                                                               "RightY", "LeftTrigger", "RightTrigger"};
 
+constexpr std::array<std::string_view, TOUCH_BUTTON_COUNT> TOUCH_NAMES{
+    "Fire",     "Jump",     "Backflip",       "WalkLeft",    "WalkRight",    "AimUp",
+    "AimDown",  "NextWorm", "Panel",          "PauseMenu",   "OpenChat",     "SettingNext",
+    "SettingPrevious", "Bounce", "ZoomIn",    "ZoomOut",     "CentreCamera", "InstantReplay"};
+
 constexpr std::string_view MOUSE_PREFIX = "Mouse.";
 constexpr std::string_view GAMEPAD_PREFIX = "Gamepad.";
+constexpr std::string_view TOUCH_PREFIX = "Touch.";
 constexpr std::string_view KEY_CODE_PREFIX = "Key#";
 constexpr int HEXADECIMAL = 16;
 
@@ -229,8 +235,10 @@ std::string control_name(Control control) {
         return std::format("{}{}", GAMEPAD_PREFIX, GAMEPAD_BUTTON_NAMES[control.code()]);
     case ControlKind::GAMEPAD_AXIS_NEGATIVE:
         return std::format("{}{}-", GAMEPAD_PREFIX, GAMEPAD_AXIS_NAMES[control.code()]);
-    default:  // GAMEPAD_AXIS_POSITIVE
+    case ControlKind::GAMEPAD_AXIS_POSITIVE:
         return std::format("{}{}+", GAMEPAD_PREFIX, GAMEPAD_AXIS_NAMES[control.code()]);
+    default:  // TOUCH_BUTTON
+        return std::format("{}{}", TOUCH_PREFIX, TOUCH_NAMES[control.code()]);
     }
 }
 
@@ -246,6 +254,14 @@ std::optional<Control> control_named(std::string_view name) {
 
     if (strip_prefix(name, GAMEPAD_PREFIX, rest)) {
         return gamepad_control_named(rest);
+    }
+
+    if (strip_prefix(name, TOUCH_PREFIX, rest)) {
+        if (const auto button = find_name(TOUCH_NAMES, rest)) {
+            return static_cast<TouchButton>(*button);
+        }
+
+        return std::nullopt;
     }
 
     return key_named(name);

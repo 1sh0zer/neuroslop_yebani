@@ -5,8 +5,10 @@
 #include <pages/field_text.hh>
 
 #include <wh/app/game_files.hh>
+#include <wh/game/match/touch_layout.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/protocol/wormnet/irc.hh>
+#include <wh/sdl/platform.hh>
 #include <wh/utils/utf8.hh>
 
 #include <spdlog/spdlog.h>
@@ -97,6 +99,17 @@ constexpr std::array EFFECT_SWITCHES{&game::MatchLook::lighting, &game::MatchLoo
 // The General section's Reset all settings button's action.
 constexpr std::string_view RESET_ACTION = "settings:reset";
 
+// The Touch section's steppers' and button rows' actions: the overlay on or
+// off, its layout by its file name, its size and its aim's reach as
+// percents, and a button shown or hidden by its name.
+constexpr std::string_view TOUCH_BUTTONS_ACTION = "settings:touch:buttons:";
+constexpr std::string_view TOUCH_PRESET_ACTION = "settings:touch:preset:";
+constexpr std::string_view TOUCH_SCALE_ACTION = "settings:touch:scale:";
+constexpr std::string_view TOUCH_SENSITIVITY_ACTION = "settings:touch:sensitivity:";
+constexpr std::string_view TOUCH_BUTTON_ACTION = "settings:touch:button:";
+// The Touch section's Rearrange buttons button's action.
+constexpr std::string_view TOUCH_REARRANGE_ACTION = "settings:touch:rearrange";
+
 // The model's value that says where that button is.
 constexpr std::string_view RESET_STEP = "reset_step";
 
@@ -178,6 +191,10 @@ std::string ui_scale_action(Settings::UI::Scale scale) {
     return std::format("{}{}", UI_SCALE_ACTION, Settings::UI::name(scale));
 }
 
+std::string touch_preset_action(Settings::Touch::Preset preset) {
+    return std::format("{}{}", TOUCH_PRESET_ACTION, Settings::Touch::name(preset));
+}
+
 // What the stepper shows: its name, but for AUTOMATIC in capitals, as the
 // window's stepper shows its own words.
 std::string ui_scale_text(Settings::UI::Scale scale) {
@@ -236,6 +253,49 @@ rmlui::PageValues settings_values(const Settings& settings) {
     values.emplace("particles", settings.match.particles);
     values.emplace("bloom", settings.match.bloom);
     values.emplace("cpu_draws", settings.window.backend == game::DrawBackend::CPU);
+    values.emplace("android", sdl::is_android());
+    static const bool touch_screen = sdl::has_touch_screen();
+    values.emplace("touch_screen", touch_screen);
+
+    const Settings::Touch& touch = settings.touch;
+    values.emplace("touch_buttons", touch.enabled);
+    const auto& presets = Settings::Touch::PRESETS;
+    const auto preset_place = static_cast<std::size_t>(std::ranges::find(presets, touch.preset) - presets.begin());
+    const bool preset_last = preset_place + 1 == presets.size();
+    values.emplace("touch_preset", std::string(Settings::Touch::title(touch.preset)));
+    values.emplace("touch_preset_less",
+                   preset_place == 0 ? std::string() : touch_preset_action(presets.at(preset_place - 1)));
+    values.emplace("touch_preset_more",
+                   preset_last ? std::string() : touch_preset_action(presets.at(preset_place + 1)));
+    values.emplace("touch_preset_next",
+                   touch_preset_action(presets.at(preset_last ? 0 : preset_place + 1)));
+
+    const auto percent_values = [&values](std::string_view name, int value, std::string_view action) {
+        const bool least = value <= Settings::Touch::MIN_PERCENT;
+        const bool most = value >= Settings::Touch::MAX_PERCENT;
+        const auto at = [&action](int percent) { return std::format("{}{}", action, percent); };
+        values.emplace(name, std::format("{}%", value));
+        values.emplace(std::format("{}_less", name),
+                       least ? std::string() : at(value - Settings::Touch::PERCENT_STEP));
+        values.emplace(std::format("{}_more", name),
+                       most ? std::string() : at(value + Settings::Touch::PERCENT_STEP));
+        values.emplace(std::format("{}_next", name),
+                       at(most ? Settings::Touch::MIN_PERCENT : value + Settings::Touch::PERCENT_STEP));
+    };
+    percent_values("touch_scale", touch.scale_percent, TOUCH_SCALE_ACTION);
+    percent_values("touch_sensitivity", touch.sensitivity_percent, TOUCH_SENSITIVITY_ACTION);
+
+    rmlui::PageRows touch_rows;
+    for (std::size_t index = 0; index < controls::TOUCH_BUTTON_COUNT; ++index) {
+        const auto button = static_cast<controls::TouchButton>(index);
+        const bool shown = (touch.visible & (1U << index)) != 0;
+        touch_rows.push_back({{"label", std::string(game::touch_button_label(button))},
+                              {"shown", shown},
+                              {"action",
+                               std::format("{}{}:{}", TOUCH_BUTTON_ACTION, Settings::Touch::button_name(button),
+                                           shown ? "off" : "on")}});
+    }
+    values.emplace("touch_button_rows", std::move(touch_rows));
     return values;
 }
 
@@ -480,5 +540,76 @@ std::optional<game::MatchLook> look_chosen(std::string_view action, const game::
 
     return std::nullopt;
 }
+
+std::optional<Settings::Touch> touch_chosen(std::string_view action, const Settings::Touch& now) {
+    Settings::Touch touch = now;
+    if (const auto on = switched(action, TOUCH_BUTTONS_ACTION)) {
+        touch.enabled = *on;
+        return touch;
+    }
+
+    if (action.starts_with(TOUCH_PRESET_ACTION)) {
+        const auto& presets = Settings::Touch::PRESETS;
+        const auto chosen =
+            std::ranges::find(presets, action.substr(TOUCH_PRESET_ACTION.size()), &Settings::Touch::name);
+        if (chosen == presets.end()) {
+            return std::nullopt;
+        }
+
+        touch.preset = *chosen;
+        return touch;
+    }
+
+    if (action.starts_with(TOUCH_SCALE_ACTION)) {
+        const std::optional<int> percent = whole_number(action.substr(TOUCH_SCALE_ACTION.size()));
+        if (!percent) {
+            return std::nullopt;
+        }
+
+        touch.scale_percent = Settings::Touch::held_percent(*percent);
+        return touch;
+    }
+
+    if (action.starts_with(TOUCH_SENSITIVITY_ACTION)) {
+        const std::optional<int> percent = whole_number(action.substr(TOUCH_SENSITIVITY_ACTION.size()));
+        if (!percent) {
+            return std::nullopt;
+        }
+
+        touch.sensitivity_percent = Settings::Touch::held_percent(*percent);
+        return touch;
+    }
+
+    if (action.starts_with(TOUCH_BUTTON_ACTION)) {
+        const std::string_view named = action.substr(TOUCH_BUTTON_ACTION.size());
+        const std::size_t colon = named.find(':');
+        if (colon == std::string_view::npos) {
+            return std::nullopt;
+        }
+
+        const std::string_view to = named.substr(colon + 1);
+        if (to != "on" && to != "off") {
+            return std::nullopt;
+        }
+
+        const auto& names = Settings::Touch::BUTTON_NAMES;
+        const auto found = std::ranges::find(names, named.substr(0, colon));
+        if (found == names.end()) {
+            return std::nullopt;
+        }
+
+        const auto bit = static_cast<std::uint32_t>(1U << static_cast<std::size_t>(found - names.begin()));
+        if (to == "on") {
+            touch.visible |= bit;
+        } else {
+            touch.visible &= ~bit;
+        }
+        return touch;
+    }
+
+    return std::nullopt;
+}
+
+bool touch_rearrange_pressed(std::string_view action) { return action == TOUCH_REARRANGE_ACTION; }
 
 }  // namespace wh::app

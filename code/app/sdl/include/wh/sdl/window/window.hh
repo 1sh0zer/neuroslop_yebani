@@ -74,5 +74,19 @@ struct PixelSize {
 // How many times a second the screen the window is on shows a new picture;
 // none when SDL doesn't know.
 [[nodiscard]] std::optional<float> refresh_rate(const Window& window);
+// The window's pixels per window coordinate: how many pixels a point of the
+// window takes on a high-density display, 1 where SDL doesn't know.
+[[nodiscard]] float pixel_density(const Window& window);
+
+// The part of the window a finger can reach: the whole window, less where
+// the display's cutout or system bars cover it, in the window's pixels.
+struct SafeArea {
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+};
+
+[[nodiscard]] SafeArea safe_area(const Window& window);
 
 }  // namespace wh::sdl

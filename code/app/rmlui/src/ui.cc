@@ -690,6 +690,39 @@ std::optional<PageBox> UI::box(std::string_view name, std::string_view id) const
                    .height = static_cast<int>(std::lround(far.y)) - top};
 }
 
+bool UI::place(std::string_view name, std::string_view id, const PageBox& box) {
+    State& state = *state_;
+    const auto page = state.pages.find(name);
+    if (page == state.pages.end()) {
+        return false;
+    }
+
+    Rml::Element* element = page->second.document->GetElementById(Rml::String(id));
+    if (element == nullptr) {
+        return false;
+    }
+
+    const auto pixels = [](int value) { return std::format("{}px", value); };
+    element->SetProperty("left", pixels(box.left));
+    element->SetProperty("top", pixels(box.top));
+    element->SetProperty("width", pixels(box.width));
+    element->SetProperty("height", pixels(box.height));
+    element->SetProperty("font-size", pixels(static_cast<int>(static_cast<float>(box.height) / 3.0F)));
+    return true;
+}
+
+void UI::set_element_class(std::string_view name, std::string_view id, std::string_view named, bool on) {
+    State& state = *state_;
+    const auto page = state.pages.find(name);
+    if (page == state.pages.end()) {
+        return;
+    }
+
+    if (Rml::Element* element = page->second.document->GetElementById(Rml::String(id)); element != nullptr) {
+        element->SetClass(Rml::String(named), on);
+    }
+}
+
 std::optional<std::string> UI::text_of(std::string_view name, std::string_view id) const {
     Rml::Element* element = laid_out(state_->pages, name, id);
     if (element == nullptr) {

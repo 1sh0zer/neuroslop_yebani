@@ -1031,6 +1031,38 @@ hint-glyph {
     nav-up: #game-music;
 }
 
+/* The Touch section: down from the tabs is the buttons' stepper, down its
+   steppers and the Rearrange button to the first button's row. */
+
+.section-touch .tab {
+    nav-down: #touch-buttons;
+}
+
+#touch-buttons {
+    nav-up: #tab-settings;
+    nav-down: #touch-preset;
+}
+
+#touch-preset {
+    nav-up: #touch-buttons;
+    nav-down: #touch-scale;
+}
+
+#touch-scale {
+    nav-up: #touch-preset;
+    nav-down: #touch-sensitivity;
+}
+
+#touch-sensitivity {
+    nav-up: #touch-scale;
+    nav-down: #touch-rearrange;
+}
+
+#touch-rearrange {
+    nav-up: #touch-sensitivity;
+    nav-down: #touch-button-0;
+}
+
 /* The Controls section: a row a thing to do, its name, then its keys and its
    gamepad's buttons, each a cell a press of which asks for a new one. The
    rows scroll under the columns' names. What can't be changed is a note,

@@ -87,6 +87,8 @@ TEST_CASE(
           "replay_info = true\nsee_through_tags = false\n\n"
           "[player]\nname = \"Skipper\"\n\n"
           "[sound]\ngame_music = 60\ngame_volume = 20\nin_background = true\nui_audio = 40\nui_music = 30\n\n"
+          "[touch]\nenabled = true\npreset = \"right-handed\"\n"
+          "scale_percent = 100\nsensitivity_percent = 100\nvisible = 262143\n\n"
           "[ui]\nscale = \"2.5x\"\n\n"
           "[window]\nbackend = \"cpu\"\nfullscreen = true\ngpu_driver = \"direct3d12\"\nheight = 600\n"
           "maximized = true\nmodern_loading = false\nscreen = \"DELL U2720Q\"\n"
@@ -520,4 +522,33 @@ TEST_CASE("a control of no action, or whose keys don't read, warns and leaves it
     write(file, text);
     CHECK(Settings::load(file).controls == Settings::Controls{});
     CHECK(logs.warnings().size() == 1);
+}
+
+TEST_CASE("the touch overlay is kept in a [touch] table that loads back the same", "[app]") {
+    const TempFolder temp("wh-app-core-tests");
+    const std::filesystem::path file = temp.root() / FILE_NAME;
+    Settings settings;
+    settings.touch.enabled = false;
+    settings.touch.preset = Settings::Touch::Preset::LEFT_HANDED;
+    settings.touch.scale_percent = 150;
+    settings.touch.sensitivity_percent = 80;
+    settings.touch.visible = 0x3FFFEU;
+    settings.touch.custom.at(0) = std::pair{0.5F, 0.25F};
+    settings.touch.custom.at(17) = std::pair{0.1F, 0.9F};
+
+    REQUIRE(settings.save(file).has_value());
+    CHECK(contents(file).contains("[touch]\n"));
+    CHECK(contents(file).contains("preset = \"left-handed\""));
+    CHECK(contents(file).contains("fire = \"0.5000,0.2500\""));
+    CHECK(Settings::load(file) == settings);
+}
+
+TEST_CASE("a touch value out of range, or no place at all, warns and leaves its default", "[app]") {
+    const TempFolder temp("wh-app-core-tests");
+    const std::filesystem::path file = temp.root() / FILE_NAME;
+    const CapturedLogs logs;
+    write(file, "[touch]\npreset = \"sideways\"\nscale_percent = 900\nvisible = -1\nfire = \"half,way\"\n");
+    const Settings loaded = Settings::load(file);
+    CHECK(loaded.touch == Settings::Touch{});
+    CHECK(logs.warnings().size() == 4);
 }

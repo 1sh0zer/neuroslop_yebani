@@ -42,6 +42,12 @@ constexpr std::int32_t KEPT_ZERO_FUSE = 0xFF;
     return value >= first && value < last ? value + 1 : first;
 }
 
+// The value before `value` among `first` to `last`, the last before the first
+// and for a value none of the keys gives.
+[[nodiscard]] std::int32_t previous_setting(std::int32_t value, std::int32_t first, std::int32_t last) {
+    return value > first && value <= last ? value - 1 : last;
+}
+
 // The kinds of a group the team can use now, in kind order.
 [[nodiscard]] std::size_t collect_group(const sim::MatchState& match, std::int32_t team, std::int32_t group,
                                         std::array<sim::Weapon, sim::WEAPON_COUNT>& kinds) {
@@ -126,6 +132,13 @@ void produce_weapon_keys(ProduceContext& context, const sim::Team& team) {
                              .worm = block.worm,
                              .value = next_setting(fuse_value(held->block.fuse_setting), first - 1, last - 1)});
         }
+
+        if (const sim::Worm* const held = context.pressed_once(Action::WEAPON_SETTING_PREVIOUS) ? worm() : nullptr) {
+            context.push(sim::SetFuse{
+                .team = block.team,
+                .worm = block.worm,
+                .value = previous_setting(fuse_value(held->block.fuse_setting), first - 1, last - 1)});
+        }
     } else if (traits.aims_at_target != 0) {
         // This trait also says the weapon takes a count.
         const std::int32_t last = settings.long_fuses ? LONG_FUSE_LAST + (zero_allowed ? 1 : 0) : SHORT_FUSE_LAST;
@@ -138,6 +151,12 @@ void produce_weapon_keys(ProduceContext& context, const sim::Team& team) {
         if (const sim::Worm* const held = context.pressed_once(Action::WEAPON_SETTING_NEXT) ? worm() : nullptr) {
             context.push(sim::SetCount{
                 .team = block.team, .worm = block.worm, .value = next_setting(held->block.count_setting, 1, last)});
+        }
+
+        if (const sim::Worm* const held = context.pressed_once(Action::WEAPON_SETTING_PREVIOUS) ? worm() : nullptr) {
+            context.push(sim::SetCount{.team = block.team,
+                                       .worm = block.worm,
+                                       .value = previous_setting(held->block.count_setting, 1, last)});
         }
     }
 

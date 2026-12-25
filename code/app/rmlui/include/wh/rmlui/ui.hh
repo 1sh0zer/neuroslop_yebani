@@ -91,6 +91,15 @@ public:
     // element around it.
     [[nodiscard]] std::optional<PageBox> box(std::string_view name, std::string_view id) const;
 
+    // Places the element `id` on the page shown by `name` over `box`, in
+    // whole pixels as box() reads them, in place of where its style puts
+    // it, with a font a third of the box's height: false where the page or
+    // the element is not shown.
+    [[nodiscard]] bool place(std::string_view name, std::string_view id, const PageBox& box);
+    // The class `named` on or off the element `id` on the page shown by
+    // `name`; no page or element, no change.
+    void set_element_class(std::string_view name, std::string_view id, std::string_view named, bool on);
+
     // While `on`, every page shown, and every page shown after, has `name`
     // among its body's classes, so its style can follow a state of the app's,
     // such as the device used last.

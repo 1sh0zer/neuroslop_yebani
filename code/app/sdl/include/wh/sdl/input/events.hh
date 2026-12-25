@@ -108,6 +108,62 @@ struct MouseWheel {
 // The pointer left the window.
 struct MouseLeft {};
 
+// A finger on a touch screen, as SDL reports it: `finger_id` is SDL's, kept
+// while the finger is down; coordinates are the window's pixels, as the
+// mouse's are; `dx` and `dy` are the move since the finger's last report;
+// `time_ms` is when SDL reported it, in milliseconds as ticks counts them.
+struct FingerDown {
+    std::int64_t finger_id = 0;
+    float x = 0.0F;
+    float y = 0.0F;
+    float pressure = 0.0F;
+    std::uint64_t time_ms = 0;
+};
+
+struct FingerMoved {
+    std::int64_t finger_id = 0;
+    float x = 0.0F;
+    float y = 0.0F;
+    float dx = 0.0F;
+    float dy = 0.0F;
+    float pressure = 0.0F;
+    std::uint64_t time_ms = 0;
+};
+
+struct FingerUp {
+    std::int64_t finger_id = 0;
+    float x = 0.0F;
+    float y = 0.0F;
+    std::uint64_t time_ms = 0;
+};
+
+// The system took the finger away — a call, the notification shade, the edge
+// of the screen: it lifts everything the finger held, as FingerUp does, with
+// no tap to read from where it ended.
+struct FingerCanceled {
+    std::int64_t finger_id = 0;
+    float x = 0.0F;
+    float y = 0.0F;
+    std::uint64_t time_ms = 0;
+};
+
+// The application is going into the background (Android's onPause and the
+// like); saving what a match holds belongs here, before the system can take
+// the process. The DidEnterBackground twin follows once it is there.
+struct AppWillEnterBackground {};
+
+struct AppDidEnterBackground {};
+
+struct AppWillEnterForeground {};
+
+struct AppDidEnterForeground {};
+
+// The system is short of memory and may kill the app soon.
+struct AppLowMemory {};
+
+// The system is terminating the app; the last chance to save.
+struct AppTerminating {};
+
 // A gamepad was connected or removed. `gamepad` is its slot (Gamepads), in this and the
 // other gamepad events.
 struct GamepadConnected {
@@ -142,7 +198,10 @@ struct FolderDialogAnswered {};
 using Event = std::variant<Quit, WindowCloseRequested, WindowResized, WindowMaximized, WindowRestored,
                            WindowEnteredFullscreen, WindowLeftFullscreen, WindowFocusGained, WindowFocusLost,
                            ScreensChanged, KeyChanged, TextTyped, MouseButtonChanged, MouseMoved, MouseWheel, MouseLeft,
-                           GamepadConnected, GamepadButtonChanged, GamepadAxisMoved, FolderDialogAnswered>;
+                           FingerDown, FingerMoved, FingerUp, FingerCanceled, AppWillEnterBackground,
+                           AppDidEnterBackground, AppWillEnterForeground, AppDidEnterForeground, AppLowMemory,
+                           AppTerminating, GamepadConnected, GamepadButtonChanged, GamepadAxisMoved,
+                           FolderDialogAnswered>;
 
 class Gamepads;
 

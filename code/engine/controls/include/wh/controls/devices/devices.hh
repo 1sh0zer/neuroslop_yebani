@@ -132,6 +132,7 @@ private:
     EventOutcome apply_text(const TextEvent& event);
     EventOutcome apply_gamepad_button(const GamepadButtonEvent& event);
     EventOutcome apply_gamepad_axis(const GamepadAxisEvent& event);
+    EventOutcome apply_touch_button(const TouchButtonEvent& event);
     void release_gamepad(std::uint8_t gamepad);
     void set_gamepad_control(std::uint8_t gamepad, Control control, bool down);
     // A control goes down (again) or up, in the control state and its slot.

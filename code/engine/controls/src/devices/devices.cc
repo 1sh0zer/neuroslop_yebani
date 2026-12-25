@@ -81,6 +81,8 @@ EventOutcome Devices::apply(const InputEvent& event) {
                 return apply_gamepad_button(value);
             } else if constexpr (std::is_same_v<Event, GamepadAxisEvent>) {
                 return apply_gamepad_axis(value);
+            } else if constexpr (std::is_same_v<Event, TouchButtonEvent>) {
+                return apply_touch_button(value);
             } else {
                 static_assert(std::is_same_v<Event, GamepadEvent>);
 
@@ -161,6 +163,26 @@ EventOutcome Devices::apply_button(const PointerButtonEvent& event) {
         window_.captured = true;
         resync_keyboard();
         return {.request = WindowRequest::CAPTURE_CURSOR};
+    }
+
+    if (window_.ends_on_input) {
+        return {.ends_match = true};
+    }
+
+    if (event.down) {
+        stroke(event.button);
+    } else {
+        release(event.button);
+    }
+
+    return {};
+}
+
+// A touch overlay button, as a gamepad's button: held only while the
+// window is captured, as the match's other buttons are.
+EventOutcome Devices::apply_touch_button(const TouchButtonEvent& event) {
+    if (!window_.captured || std::to_underlying(event.button) >= TOUCH_BUTTON_COUNT) {
+        return {};
     }
 
     if (window_.ends_on_input) {
@@ -330,6 +352,11 @@ void Devices::resync_keyboard() {
 void Devices::suspend_display() {
     window_.captured = false;
     slots_ = {};
+    // A finger may not come back to lift: no touch button stays held into
+    // the background.
+    for (std::size_t button = 0; button < TOUCH_BUTTON_COUNT; ++button) {
+        release(static_cast<TouchButton>(button));
+    }
 }
 
 void Devices::resume_display() {

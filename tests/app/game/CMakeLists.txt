@@ -14,6 +14,8 @@ add_executable(wh-app-game-tests
     match/match_loading_tests.cc
     match/match_statistics_tests.cc
     match/match_teams_tests.cc
+    match/touch_input_tests.cc
+    match/touch_layout_tests.cc
     match/match_tests.cc
     match/sound_hooks_tests.cc
     menu/menu_clouds_tests.cc

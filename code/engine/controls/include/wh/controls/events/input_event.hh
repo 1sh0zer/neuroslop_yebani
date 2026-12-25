@@ -12,6 +12,7 @@
 #include <wh/controls/events/pointer_button_event.hh>
 #include <wh/controls/events/pointer_motion.hh>
 #include <wh/controls/events/text_event.hh>
+#include <wh/controls/events/touch_button_event.hh>
 #include <wh/controls/events/wheel_event.hh>
 
 #include <variant>
@@ -19,6 +20,6 @@
 namespace wh::controls {
 
 using InputEvent = std::variant<KeyEvent, LockEvent, TextEvent, PointerMotion, PointerButtonEvent, WheelEvent,
-                                GamepadButtonEvent, GamepadAxisEvent, GamepadEvent>;
+                                GamepadButtonEvent, GamepadAxisEvent, GamepadEvent, TouchButtonEvent>;
 
 }  // namespace wh::controls

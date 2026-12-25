@@ -236,9 +236,11 @@ void GameInput::apply(const sdl::MouseButtonChanged& changed) {
     send_to_devices(controls::PointerButtonEvent{.button = *button, .down = changed.down});
 }
 
-void GameInput::apply(const sdl::MouseMoved& moved) {
-    carried_dx_ += moved.dx;
-    carried_dy_ += moved.dy;
+void GameInput::apply(const sdl::MouseMoved& moved) { apply_pointer_motion(moved.dx, moved.dy); }
+
+void GameInput::apply_pointer_motion(float move_x, float move_y) {
+    carried_dx_ += move_x;
+    carried_dy_ += move_y;
     // Toward zero, so what is carried keeps the move's sign.
     const auto dx = static_cast<std::int32_t>(carried_dx_);
     const auto dy = static_cast<std::int32_t>(carried_dy_);
@@ -263,6 +265,10 @@ void GameInput::apply(const sdl::MouseWheel& turned) {
 }
 
 void GameInput::apply(const sdl::MouseLeft& /*left*/) { spdlog::debug("pointer left the window"); }
+
+void GameInput::apply(const controls::TouchButtonEvent& pressed) {
+    send_to_devices(pressed);
+}
 
 void GameInput::apply(const sdl::GamepadConnected& connected) {
     send_to_devices(controls::GamepadEvent{.gamepad = connected.gamepad, .connected = connected.connected});

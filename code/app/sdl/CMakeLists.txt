@@ -20,6 +20,7 @@ add_library(wh-app-sdl STATIC
     include/wh/sdl/log.hh
     include/wh/sdl/main.hh
     include/wh/sdl/messages.hh
+    include/wh/sdl/platform.hh
     include/wh/sdl/random.hh
     include/wh/sdl/screens/saved_screen.hh
     include/wh/sdl/screens/screens.hh
@@ -49,6 +50,7 @@ add_library(wh-app-sdl STATIC
     src/input/text_input.cc
     src/log.cc
     src/messages.cc
+    src/platform.cc
     src/random.cc
     src/screens/screen_ids.hh
     src/screens/screen_names.hh

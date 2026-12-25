@@ -31,6 +31,7 @@ def build(bld):
 		'src/input/text_input.cc',
 		'src/log.cc',
 		'src/messages.cc',
+		'src/platform.cc',
 		'src/random.cc',
 		'src/screens/screens.cc',
 		'src/window/cursor.cc',

@@ -13,7 +13,7 @@ namespace {
 constexpr std::array GAME_SECTIONS{MenuPage::GAME};
 constexpr std::array REPLAYS_SECTIONS{MenuPage::REPLAYS};
 constexpr std::array SETTINGS_SECTIONS{MenuPage::SETTINGS_GENERAL, MenuPage::SETTINGS_DISPLAY, MenuPage::SETTINGS_MATCH,
-                                       MenuPage::SETTINGS_SOUND, MenuPage::SETTINGS_CONTROLS};
+                                       MenuPage::SETTINGS_SOUND, MenuPage::SETTINGS_TOUCH, MenuPage::SETTINGS_CONTROLS};
 
 }  // namespace
 
@@ -43,6 +43,7 @@ MenuTab tab_of(MenuPage page) {
     case MenuPage::SETTINGS_DISPLAY:
     case MenuPage::SETTINGS_MATCH:
     case MenuPage::SETTINGS_SOUND:
+    case MenuPage::SETTINGS_TOUCH:
     case MenuPage::SETTINGS_CONTROLS:
         return MenuTab::SETTINGS;
     }

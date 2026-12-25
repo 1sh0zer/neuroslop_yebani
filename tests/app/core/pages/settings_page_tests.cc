@@ -39,6 +39,8 @@ using wh::app::reset_pressed;
 using wh::app::screen_chosen;
 using wh::app::screen_values;
 using wh::app::Settings;
+using wh::app::touch_chosen;
+using wh::app::touch_rearrange_pressed;
 using wh::app::settings_values;
 using wh::app::ui_scale_chosen;
 using wh::app::ui_scale_now;
@@ -622,4 +624,55 @@ TEST_CASE("the General section marks the folder and Reset buttons for action hin
     REQUIRE(foot != std::string::npos);
     CHECK(text.substr(foot).contains("action-hint-target=\"\""));
     CHECK(text.substr(foot).contains("action-hint-label=\"\""));
+}
+
+TEST_CASE("the touch overlay's steppers and button rows ask for its settings", "[app]") {
+    const Settings::Touch now;
+
+    const auto buttons = touch_chosen("settings:touch:buttons:off", now);
+    REQUIRE(buttons.has_value());
+    CHECK_FALSE(buttons->enabled);
+    CHECK(touch_chosen("settings:touch:buttons:on", *buttons)->enabled);
+
+    const auto preset = touch_chosen("settings:touch:preset:compact", now);
+    REQUIRE(preset.has_value());
+    CHECK(preset->preset == Settings::Touch::Preset::COMPACT);
+    CHECK_FALSE(touch_chosen("settings:touch:preset:sideways", now).has_value());
+
+    const auto scale = touch_chosen("settings:touch:scale:150", now);
+    REQUIRE(scale.has_value());
+    CHECK(scale->scale_percent == 150);
+    CHECK(touch_chosen("settings:touch:scale:900", now)->scale_percent == Settings::Touch::MAX_PERCENT);
+    CHECK(touch_chosen("settings:touch:sensitivity:20", now)->sensitivity_percent == Settings::Touch::MIN_PERCENT);
+
+    const auto hidden = touch_chosen("settings:touch:button:fire:off", now);
+    REQUIRE(hidden.has_value());
+    CHECK(hidden->visible == (now.visible & ~1U));
+    CHECK(touch_chosen("settings:touch:button:fire:on", *hidden)->visible == now.visible);
+    CHECK_FALSE(touch_chosen("settings:touch:button:rocket:on", now).has_value());
+    CHECK_FALSE(touch_chosen("settings:touch:button:fire:sideways", now).has_value());
+
+    CHECK_FALSE(touch_chosen("settings:touch:unknown", now).has_value());
+    CHECK(touch_rearrange_pressed("settings:touch:rearrange"));
+    CHECK_FALSE(touch_rearrange_pressed("settings:touch:scale:120"));
+}
+
+TEST_CASE("the settings model shows the touch overlay as the Touch section reads it", "[app]") {
+    Settings settings;
+    settings.touch.preset = Settings::Touch::Preset::COMPACT;
+    settings.touch.scale_percent = 200;
+    settings.touch.visible &= ~(1U << 1U);
+    const auto values = settings_values(settings);
+    CHECK(values.contains("touch_buttons"));
+    CHECK(values.contains("touch_preset"));
+    CHECK(values.contains("touch_preset_less"));
+    CHECK(values.contains("touch_scale"));
+    CHECK(values.contains("touch_sensitivity_next"));
+    CHECK(values.contains("android"));
+    CHECK(values.contains("touch_screen"));
+
+    const auto& rows = std::get<wh::rmlui::PageRows>(values.at("touch_button_rows"));
+    REQUIRE(rows.size() == wh::controls::TOUCH_BUTTON_COUNT);
+    CHECK(std::get<bool>(rows.at(0).at("shown")));
+    CHECK_FALSE(std::get<bool>(rows.at(1).at("shown")));
 }
