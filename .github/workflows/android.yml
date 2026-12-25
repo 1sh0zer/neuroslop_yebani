@@ -42,15 +42,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
 
+      # The runner images carry the Android SDK already; sdkmanager off it
+      # installs what gradle and the NDK build need. No setup-android
+      # action: the SDK is found where the image put it.
       - name: Install the NDK and the SDK pieces gradle needs
         run: |
-          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$sdk_root" ] || [ ! -x "$sdk_root/cmdline-tools/latest/bin/sdkmanager" ]; then
+            found=$(find /usr/local/lib/android /opt/android-sdk -name sdkmanager -path '*cmdline-tools*' 2>/dev/null | head -n 1)
+            sdk_root=$(cd "$(dirname "$found")/../../.." && pwd)
+          fi
+          echo "SDK at $sdk_root"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          export ANDROID_SDK_ROOT="$sdk_root"
+          export PATH="$sdk_root/cmdline-tools/latest/bin:$PATH"
+
+          sdkmanager --version
           yes | sdkmanager --licenses >/dev/null
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
