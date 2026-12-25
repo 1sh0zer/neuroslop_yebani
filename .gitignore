@@ -3,3 +3,7 @@
 
 # Python writes these next to the scripts it runs.
 __pycache__/
+
+# Local scratch and downloaded build artifacts
+tmp/
+artifacts/
