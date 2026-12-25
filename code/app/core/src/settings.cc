@@ -350,6 +350,16 @@ Settings Settings::load(const std::filesystem::path& file) {
         return {};
     }
 
+#if TOML_EXCEPTIONS
+    toml::table table;
+    try {
+        table = toml::parse_file(file.native());
+    } catch (const toml::parse_error& error) {
+        spdlog::warn("settings: {} (line {}, column {}); using the defaults", error.description(),
+                     error.source().begin.line, error.source().begin.column);
+        return {};
+    }
+#else
     const toml::parse_result parsed = toml::parse_file(file.native());
     if (!parsed) {
         const toml::parse_error& error = parsed.error();
@@ -357,8 +367,8 @@ Settings Settings::load(const std::filesystem::path& file) {
                      error.source().begin.line, error.source().begin.column);
         return {};
     }
-
     const toml::table& table = parsed.table();
+#endif
     // One that is a value is taken as missing, its values each their default.
     for (const std::string_view name : TABLES) {
         if (const toml::node* node = table.get(name); node != nullptr && !node->is_table()) {

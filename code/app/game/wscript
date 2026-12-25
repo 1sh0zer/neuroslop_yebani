@@ -1,0 +1,112 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'game'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/files/file_bytes.cc',
+		'src/files/file_name.cc',
+		'src/files/write_failure.cc',
+		'src/maps/import_pictures.cc',
+		'src/maps/map_edit.cc',
+		'src/maps/map_picture.cc',
+		'src/maps/match_map.cc',
+		'src/maps/saved_maps.cc',
+		'src/match/chat_host.cc',
+		'src/match/engine_timing.cc',
+		'src/match/escape_menu.cc',
+		'src/match/frame_clock.cc',
+		'src/match/frame_slew.cc',
+		'src/match/game_input.cc',
+		'src/match/loading_scene.cc',
+		'src/match/match.cc',
+		'src/match/match_loading.cc',
+		'src/match/match_sound_load.cc',
+		'src/match/match_statistics.cc',
+		'src/match/match_teams.cc',
+		'src/match/sound_hooks.cc',
+		'src/menu/gfx_sprite.cc',
+		'src/menu/menu_clouds.cc',
+		'src/menu/menu_scene.cc',
+		'src/menu/menu_stage.cc',
+		'src/menu/stage_art.cc',
+		'src/menu/stage_worm.cc',
+		'src/replays/replay_facts.cc',
+		'src/replays/replay_list.cc',
+		'src/replays/replay_map.cc',
+		'src/resources/art_files.cc',
+		'src/resources/art_pictures.cc',
+		'src/resources/match_language.cc',
+		'src/resources/match_resources.cc',
+		'src/resources/panel_picture.cc',
+		'src/resources/team_pictures.cc',
+		'src/rounds/online_play.cc',
+		'src/rounds/recording_name.cc',
+		'src/rounds/round_log.cc',
+		'src/schemes/match_scheme.cc',
+		'src/schemes/user_schemes.cc',
+		'src/schemes/weapon_icons.cc',
+		'src/teams/new_team.cc',
+		'src/teams/own_grave.cc',
+		'src/teams/random_names.cc',
+		'src/teams/team_commit.cc',
+		'src/teams/team_edit.cc',
+		'src/teams/team_flags.cc',
+		'src/teams/team_icons.cc',
+		'src/teams/team_samples.cc',
+		'src/teams/team_slots.cc',
+		'src/teams/team_sounds.cc',
+		'src/teams/team_statistics.cc',
+		'src/teams/team_store.cc',
+		'src/world/chat_panel.cc',
+		'src/world/draw_layers.cc',
+		'src/world/match_land.cc',
+		'src/world/match_world.cc',
+		'src/world/scene_picture.cc',
+		'src/world/world_raster.cc',
+	]
+
+	libs = [
+		'controls',
+		'sdl',
+		'assets',
+		'filesystem',
+		'match_setup',
+		'protocol',
+		'renderer_base',
+		'renderer_gpu',
+		'sim',
+		'sound',
+		'utils',
+		'audio',
+		'renderer_cpu',
+		'renderer_match_view',
+		'ids',
+		'match_engine',
+		'math',
+		'SDL3',
+	]
+
+	includes = [
+		'include',
+		'src',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libgame',
+		name='game',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

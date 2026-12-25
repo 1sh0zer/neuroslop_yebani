@@ -14,6 +14,9 @@ namespace wh::sdl {
 [[nodiscard]] std::expected<std::filesystem::path, std::string> user_folder(const char* organisation, const char* name);
 // The folder the running executable is in, where the app's own files are.
 [[nodiscard]] std::expected<std::filesystem::path, std::string> base_folder();
+// The folder the app's bundled files are in: next to the executable on
+// desktop, and the APK's assets on Android.
+[[nodiscard]] std::expected<std::filesystem::path, std::string> asset_folder();
 // The user's home folder.
 [[nodiscard]] std::expected<std::filesystem::path, std::string> home_folder();
 

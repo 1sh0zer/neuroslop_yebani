@@ -410,7 +410,7 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
 
     ui->set_scale(Settings::UI::pixels_a_dp(checked.ui.scale));
 
-    const auto folder = sdl::base_folder();
+    const auto folder = sdl::asset_folder();
     if (!folder) {
         return std::unexpected(folder.error());
     }

@@ -1,0 +1,88 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'assets'
+
+def options(opt):
+	return
+
+def configure(conf):
+	conf.check(lib='z', uselib_store='Z', mandatory=False)
+
+def build(bld):
+	source = [
+		'src/dir_archive.cc',
+		'src/game_files/mission.cc',
+		'src/game_files/mission_data.cc',
+		'src/game_files/builtin_schemes.cc',
+		'src/game_files/scheme.cc',
+		'src/game_files/scheme_data.cc',
+		'src/game_files/team.cc',
+		'src/landgen/fixed_math.cc',
+		'src/landgen/generator.cc',
+		'src/landgen/island.cc',
+		'src/landgen/land_builder.cc',
+		'src/landgen/outline.cc',
+		'src/landgen/picture_ops.cc',
+		'src/landgen/placement.cc',
+		'src/landgen/random_terrain.cc',
+		'src/landgen/spawn_search.cc',
+		'src/landgen/surface.cc',
+		'src/landgen/theme_art.cc',
+		'src/maps/land.cc',
+		'src/maps/level_objects.cc',
+		'src/maps/ltri_picture.cc',
+		'src/maps/map.cc',
+		'src/maps/map_data.cc',
+		'src/maps/map_png.cc',
+		'src/maps/map_png_writer.cc',
+		'src/pictures/bmp.cc',
+		'src/pictures/colour_cut.cc',
+		'src/pictures/editor_picture.cc',
+		'src/pictures/frontend_frames.cc',
+		'src/pictures/image.cc',
+		'src/pictures/import_picture.cc',
+		'src/pictures/palette_file.cc',
+		'src/pictures/palette_registry.cc',
+		'src/pictures/rle.cc',
+		'src/program/profile.cc',
+		'src/program/program_bitmap.cc',
+		'src/program/program_resource.cc',
+		'src/program/program_version.cc',
+		'src/sound/sound_table_data.cc',
+		'src/sound/sound_tables.cc',
+		'src/sound/speech_banks.cc',
+		'src/sound/wav.cc',
+		'src/sprites/device_sprite.cc',
+		'src/sprites/glyph_timings.cc',
+		'src/sprites/sprite.cc',
+		'src/sprites/sprite_table.cc',
+		'src/sprites/sprite_table_data.cc',
+		'src/text/font.cc',
+		'src/text/frontend_font.cc',
+		'src/text/hud_fonts.cc',
+		'src/text/language.cc',
+		'src/text/language_data.cc',
+	]
+
+	includes = [
+		'include',
+		'src',
+	]
+	libs = [
+		'ids',
+	]
+	if bld.env.LIB_Z:
+		libs += ['ZLIB']
+
+	bld.stlib(
+		source=source,
+		target='libassets',
+		name='assets',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

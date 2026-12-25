@@ -1,0 +1,68 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'renderer_base'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/art/archive_picture.cc',
+		'src/art/hud_art.cc',
+		'src/art/land_art.cc',
+		'src/art/loading_art.cc',
+		'src/art/match_art.cc',
+		'src/art/match_fonts.cc',
+		'src/art/match_sprites.cc',
+		'src/art/palette_slots.cc',
+		'src/art/sky_gradient.cc',
+		'src/art/ui_palette.cc',
+		'src/driver/display_driver.cc',
+		'src/driver/display_driver_scenery.cc',
+		'src/driver/display_driver_sprites.cc',
+		'src/driver/sources.cc',
+		'src/driver/sprite_set.cc',
+		'src/frame/indexed_frame.cc',
+		'src/list/draw_list.cc',
+		'src/list/queue_record.cc',
+		'src/list/record.cc',
+		'src/list/record_text.cc',
+		'src/palette/hls.cc',
+		'src/palette/palette.cc',
+		'src/raster/blit.cc',
+		'src/raster/clipped.cc',
+		'src/raster/indexed_surface.cc',
+		'src/raster/lines.cc',
+		'src/raster/rows.cc',
+		'src/resolve/drain.cc',
+		'src/resolve/projection.cc',
+		'src/resolve/sort_records.cc',
+	]
+
+	libs = [
+		'math',
+		'assets',
+		'ids',
+	]
+
+	includes = [
+		'include',
+		'../../math/include',
+		'src',
+	]
+
+	bld.stlib(
+		source=source,
+		target='librenderer_base',
+		name='renderer_base',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

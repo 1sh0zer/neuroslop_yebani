@@ -1,0 +1,42 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'renderer_gpu'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/bloom.cc',
+		'src/effects.cc',
+		'src/lighting.cc',
+		'src/particles.cc',
+		'src/recorder.cc',
+	]
+
+	libs = [
+		'renderer_base',
+		'assets',
+		'math',
+	]
+
+	includes = [
+		'include',
+		'../../math/include'
+	]
+
+	bld.stlib(
+		source=source,
+		target='librenderer_gpu',
+		name='renderer_gpu',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

@@ -1,0 +1,34 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'utils'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/utf8.cc',
+		'src/windows_1252.cc',
+	]
+
+	libs = []
+
+	includes = [
+		'include',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libutils',
+		name='utils',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

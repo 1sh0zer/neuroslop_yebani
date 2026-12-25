@@ -1,0 +1,43 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+from waflib import Utils
+import os, subprocess
+
+top = '.'
+PROJECT_NAME = 'math'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+    'src/angle.cc',
+    'src/distance.cc',
+    'src/sine_table.cc',
+    'src/wind_division.cc',
+    'src/wide_float.cc',
+    ]
+
+	includes = [
+		'include'
+	]
+	defines = []
+
+	libs = []
+
+	bld.stlib(
+		source=source,
+		target="libmath",
+		name=PROJECT_NAME,
+		features='c cxx',
+		includes=includes,
+		export_includes=includes, 
+		defines=defines,
+		use=libs,
+		subsystem=bld.env.MSVC_SUBSYSTEM,
+		idx=bld.get_taskgen_count()
+	)

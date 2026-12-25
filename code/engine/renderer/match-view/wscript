@@ -1,0 +1,100 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'renderer_match_view'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/camera/camera_view.cc',
+		'src/effects/debris_pool.cc',
+		'src/effects/drifters.cc',
+		'src/effects/effects.cc',
+		'src/effects/light_sources.cc',
+		'src/effects/render_particles.cc',
+		'src/effects/score_popup.cc',
+		'src/effects/screen_fade.cc',
+		'src/effects/screen_shake.cc',
+		'src/effects/sprite_pool.cc',
+		'src/effects/thrown_effects.cc',
+		'src/hud/board.cc',
+		'src/hud/board_lines.cc',
+		'src/hud/board_text.cc',
+		'src/hud/chat_band.cc',
+		'src/hud/chat_history.cc',
+		'src/hud/chat_panel.cc',
+		'src/hud/hud_binding.cc',
+		'src/hud/hud_slides.cc',
+		'src/hud/menu_view.cc',
+		'src/hud/pause_menu.cc',
+		'src/hud/phone.cc',
+		'src/hud/players_sidebar.cc',
+		'src/hud/team_panel.cc',
+		'src/hud/turn_timer.cc',
+		'src/hud/weapon_panel.cc',
+		'src/hud/weapon_panel_picture.cc',
+		'src/match_view.cc',
+		'src/objects/crate.cc',
+		'src/objects/fire.cc',
+		'src/objects/gravestone.cc',
+		'src/objects/mine.cc',
+		'src/objects/object_view.cc',
+		'src/objects/objects_binding.cc',
+		'src/objects/oil_drum.cc',
+		'src/teams/team_binding.cc',
+		'src/teams/team_draw.cc',
+		'src/teams/teams_seen.cc',
+		'src/text/font_driver.cc',
+		'src/text/match_text_pictures.cc',
+		'src/text/text_image.cc',
+		'src/weapons/projectile_binding.cc',
+		'src/weapons/projectile_draw.cc',
+		'src/weapons/weapon_entities.cc',
+		'src/world/debris_draw.cc',
+		'src/world/drawn_kinds_binding.cc',
+		'src/world/land_art.cc',
+		'src/world/land_follower.cc',
+		'src/world/land_shapes.cc',
+		'src/world/land_view.cc',
+		'src/world/landscape_binding.cc',
+		'src/world/landscape_draw.cc',
+		'src/world/landscape_view.cc',
+		'src/world/wind_bar_draw.cc',
+		'src/worms/crosshair.cc',
+		'src/worms/rope_draw.cc',
+		'src/worms/weapon_icon.cc',
+		'src/worms/worm_binding.cc',
+		'src/worms/worm_draw.cc',
+		'src/worms/worm_tags.cc',
+	]
+
+	libs = [
+		'math',
+		'ids',
+		'renderer_base',
+		'sim',
+		'assets',
+	]
+
+	includes = [
+		'include',
+		'src',
+		'../../math/include'
+	]
+
+	bld.stlib(
+		source=source,
+		target='librenderer_match_view',
+		name='renderer_match_view',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

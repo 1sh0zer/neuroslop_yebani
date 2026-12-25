@@ -1,0 +1,149 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+import whversion
+
+top = '.'
+PROJECT_NAME = 'core'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/app.cc',
+		'src/app_sound.cc',
+		'src/command_line.cc',
+		'src/controls/control_question.cc',
+		'src/controls/control_rows.cc',
+		'src/frame_pace.cc',
+		'src/game_files.cc',
+		'src/logging.cc',
+		'src/match/match_maps.cc',
+		'src/match/offline_match.cc',
+		'src/match/replay_maps.cc',
+		'src/match/rounds_played.cc',
+		'src/minimized_wake.cc',
+		'src/online/game_schemes.cc',
+		'src/online/host_game.cc',
+		'src/online/join_end_text.cc',
+		'src/online/join_games.cc',
+		'src/online/joined_game.cc',
+		'src/online/lobby_start.cc',
+		'src/online/online_match.cc',
+		'src/online/refusal_text.cc',
+		'src/overlays/match_mark.cc',
+		'src/overlays/shown_page.cc',
+		'src/overlays/toast.cc',
+		'src/pages/add_team_page.cc',
+		'src/pages/controls_page.cc',
+		'src/pages/field_text.cc',
+		'src/pages/hints_page.cc',
+		'src/pages/host_game_page.cc',
+		'src/pages/join_game_page.cc',
+		'src/pages/lobby_page.cc',
+		'src/pages/lobby_rounds.cc',
+		'src/pages/map_editor_page.cc',
+		'src/pages/map_files_page.cc',
+		'src/pages/map_files_window.cc',
+		'src/pages/map_library_page.cc',
+		'src/pages/match_map_page.cc',
+		'src/pages/match_setup_page.cc',
+		'src/pages/replays_page.cc',
+		'src/pages/round_banner.cc',
+		'src/pages/scheme_rules_page.cc',
+		'src/pages/scheme_texts.cc',
+		'src/pages/scheme_weapons_page.cc',
+		'src/pages/scheme_window_page.cc',
+		'src/pages/sections_page.cc',
+		'src/pages/settings_page.cc',
+		'src/pages/team_editor_page.cc',
+		'src/pages/team_steps.cc',
+		'src/pages/team_texts.cc',
+		'src/pages/version_line.cc',
+		'src/pages/weapon_names.cc',
+		'src/pages/welcome_page.cc',
+		'src/running_app.cc',
+		'src/screens/loading_screen.cc',
+		'src/screens/match_exit.cc',
+		'src/screens/match_screen.cc',
+		'src/screens/match_zoom.cc',
+		'src/screens/menu_screen.cc',
+		'src/screens/menu_world.cc',
+		'src/screens/porthole.cc',
+		'src/screens/stage_place.cc',
+		'src/screens/stage_view.cc',
+		'src/screens/wheel_notches.cc',
+		'src/screens/world_picture.cc',
+		'src/settings.cc',
+		'src/version.cc',
+	]
+
+	libs = [
+		'game',
+		'network',
+		'sdl',
+		'sound',
+		'wormnet',
+		'assets',
+		'controls',
+		'protocol',
+		'menu',
+		'gpu',
+		'rmlui',
+		'steam',
+		'ui',
+		'utils',
+		'audio',
+		'filesystem',
+		'match_setup',
+		'renderer_base',
+		'renderer_gpu',
+		'sim',
+		'cxxopts',
+	]
+
+	includes = [
+		'include',
+		'src',
+	]
+
+	# cmake/Version.cmake writes build_version.cc on every build; do the same
+	# here, with the number read at configure time and the commit at build time.
+	source += [whversion.generate(bld)]
+
+	bld.stlib(
+		source=source,
+		target='core',
+		name='core',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)
+
+	bld.shlib(
+		source=['main.cc'],
+		target='wormhead',
+		name='wormhead',
+		features='c cxx',
+		use=[
+			'core',
+			'game',
+			'network',
+			'sdl',
+			'steam',
+			'utils',
+			'wormnet',
+			'controls',
+			'filesystem',
+			'match_setup',
+			'protocol',
+			'SPDLOG',
+		],
+		idx=bld.get_taskgen_count()
+	)

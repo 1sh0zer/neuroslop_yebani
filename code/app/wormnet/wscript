@@ -1,0 +1,53 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'wormnet'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/game_list.cc',
+		'src/hosted_game.cc',
+		'src/lan_games.cc',
+		'src/lan_record.cc',
+		'src/lobby/hosted_lobby.cc',
+		'src/lobby/hosted_round.cc',
+		'src/lobby/joined_lobby.cc',
+		'src/lobby/lobby_view.cc',
+		'src/lobby/round_choices.cc',
+		'src/lobby/round_link.cc',
+		'src/server/http_fetch.cc',
+		'src/server/proxy_link.cc',
+		'src/server/server_games.cc',
+		'src/server/server_listing.cc',
+		'src/wire_text.cc',
+	]
+
+	libs = [
+		'network',
+		'protocol',
+		'match_setup',
+		'utils',
+	]
+
+	includes = [
+		'include',
+		'src',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libwormnet',
+		name='wormnet',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

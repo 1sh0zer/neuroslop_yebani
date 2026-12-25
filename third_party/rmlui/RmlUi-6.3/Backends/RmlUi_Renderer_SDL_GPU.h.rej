@@ -1,0 +1,54 @@
+--- Backends/RmlUi_Renderer_SDL_GPU.h
++++ Backends/RmlUi_Renderer_SDL_GPU.h
+@@ -6,7 +6,10 @@
+ 
+ class RenderInterface_SDL_GPU : public Rml::RenderInterface {
+ public:
+-	RenderInterface_SDL_GPU(SDL_GPUDevice* device, SDL_Window* window);
++	// Draws with sample_count samples a pixel, or the most below it that the device has for the window's format. With more
++	// than one, the interface is drawn into a multisampled texture, resolved into a layer the size of the frame, and
++	// EndFrame draws the layer over the frame.
++	RenderInterface_SDL_GPU(SDL_GPUDevice* device, SDL_Window* window, SDL_GPUSampleCount sample_count = SDL_GPU_SAMPLECOUNT_1);
+ 	void Shutdown();
+ 	void BeginFrame(SDL_GPUCommandBuffer* command_buffer, SDL_GPUTexture* swapchain_texture, uint32_t width, uint32_t height);
+ 	void EndFrame();
+@@ -20,6 +23,9 @@ public:
+ 	void SetScissorRegion(Rml::Rectanglei region) override;
+ 	void SetTransform(const Rml::Matrix4f* new_transform) override;
+ 
++	// The samples a pixel the interface is drawn with.
++	SDL_GPUSampleCount GetSampleCount() const { return sample_count; }
++
+ private:
+ 	SDL_GPUDevice* device;
+ 	SDL_Window* window;
+@@ -36,6 +42,21 @@ private:
+ 	Rml::Matrix4f transform;
+ 	Rml::Matrix4f proj;
+ 
++	// With more than one sample a pixel, the interface is drawn into msaa_texture, which each render pass resolves into
++	// layer_texture, and EndFrame draws the layer over the frame with layer_pipeline, at one sample a pixel.
++	SDL_GPUSampleCount sample_count;
++	SDL_GPUTextureFormat target_format;
++	SDL_GPUGraphicsPipeline* layer_pipeline;
++	SDL_GPUSampler* layer_sampler;
++	SDL_GPUTexture* msaa_texture;
++	SDL_GPUTexture* layer_texture;
++	uint32_t layer_width;
++	uint32_t layer_height;
++	// Whether a render pass drew into the layer this frame.
++	bool layer_drawn;
++	// The unit square the layer is drawn on.
++	Rml::CompiledGeometryHandle layer_quad;
++
+ 	struct Command {
+ 		virtual ~Command() = default;
+ 		virtual void Update(RenderInterface_SDL_GPU& interface) = 0;
+@@ -118,5 +139,7 @@ private:
+ 	void CreatePipelines();
+ 	bool BeginCopyPass();
+ 	bool BeginRenderPass();
++	bool PrepareLayer();
++	void DrawLayer();
+ 	Buffer* RequestBuffer(int capacity, SDL_GPUBufferUsageFlags usage);
+ };

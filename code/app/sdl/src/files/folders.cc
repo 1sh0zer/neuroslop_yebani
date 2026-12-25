@@ -8,6 +8,11 @@
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_time.h>
 
+#ifdef __ANDROID__
+#include <SDL3/SDL_system.h>
+#endif
+
+
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -39,13 +44,26 @@ std::filesystem::path folder_path(std::string_view text) {
 }  // namespace
 
 std::expected<std::filesystem::path, std::string> user_folder(const char* organisation, const char* name) {
+#ifdef __ANDROID__
+    const char* path = SDL_GetAndroidExternalStoragePath();
+    if (path == nullptr) {
+        return std::unexpected(last_error());
+    }
+    // SDL_GetAndroidExternalStoragePath возвращает путь БЕЗ слеша на конце,
+    // поэтому folder_path() здесь вызывать не нужно (иначе обрежет /files)
+    std::u8string units(std::string_view(path).size(), u8'\0');
+    std::ranges::transform(std::string_view(path), units.begin(), [](char c) { return static_cast<char8_t>(c); });
+    return std::filesystem::path(units);
+#else
     const std::unique_ptr<char, FreeSdlString> path(SDL_GetPrefPath(organisation, name));
     if (!path) {
         return std::unexpected(last_error());
     }
 
     return folder_path(path.get());
+#endif
 }
+
 
 std::expected<std::filesystem::path, std::string> base_folder() {
     const char* path = SDL_GetBasePath();
@@ -54,6 +72,15 @@ std::expected<std::filesystem::path, std::string> base_folder() {
     }
 
     return folder_path(path);
+}
+
+std::expected<std::filesystem::path, std::string> asset_folder() {
+#ifdef __ANDROID__
+    // SDL reads the APK's assets by name, so the root is the empty path.
+    return std::filesystem::path();
+#else
+    return base_folder();
+#endif
 }
 
 std::expected<std::filesystem::path, std::string> home_folder() {

@@ -6,7 +6,12 @@
 #include <spdlog/common.h>
 #include <spdlog/logger.h>
 #include <spdlog/sinks/rotating_file_sink.h>
+#ifdef __ANDROID__
+#include <spdlog/sinks/android_sink.h>
+#else
 #include <spdlog/sinks/stdout_color_sinks.h>
+#endif
+
 #include <spdlog/spdlog.h>
 
 #include <array>
@@ -95,8 +100,13 @@ std::expected<std::filesystem::path, std::string> start_logging(const std::files
         return std::unexpected(error.what());
     }
 
-    auto logger = std::make_shared<spdlog::logger>(
-        "", spdlog::sinks_init_list{std::make_shared<spdlog::sinks::stdout_color_sink_mt>(), file_sink});
+    #ifdef __ANDROID__
+    auto console_sink = std::make_shared<spdlog::sinks::android_sink_mt>("wormhead");
+    #else
+    auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+    #endif
+    
+    auto logger = std::make_shared<spdlog::logger>("", spdlog::sinks_init_list{console_sink, file_sink});
     // A crash keeps every line written before it.
     logger->flush_on(spdlog::level::trace);
     spdlog::set_default_logger(logger);

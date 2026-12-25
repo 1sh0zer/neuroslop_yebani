@@ -1,0 +1,49 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'gpu'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/cpu_picture.cc',
+		'src/gpu_renderer.cc',
+		'src/index_texture.cc',
+		'src/lens.cc',
+		'src/pipelines.cc',
+		'src/presenter.cc',
+		'src/screen_picture.cc',
+		'src/shader_code.cc',
+		'src/under_copies.cc',
+		'src/zoom_canvas.cc',
+	]
+
+	libs = [
+		'renderer_base',
+		'renderer_gpu',
+		'sdl',
+		'assets',
+		'SDL3',
+	]
+
+	includes = [
+		'include',
+		'src',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libgpu',
+		name='gpu',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

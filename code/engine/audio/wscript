@@ -1,0 +1,54 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'audio'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/bank/classic_bank.cc',
+		'src/bank/pcm.cc',
+		'src/classic/ambience.cc',
+		'src/classic/classic_director.cc',
+		'src/classic/followed_sounds.cc',
+		'src/classic/stereo.cc',
+		'src/classic/voice_pool.cc',
+		'src/director/match_view.cc',
+		'src/director/renumbering.cc',
+		'src/frontend/button_sounds.cc',
+		'src/frontend/menu_loop.cc',
+		'src/frontend/previews.cc',
+		'src/mixer/levels.cc',
+		'src/mixer/mixer.cc',
+		'src/music/music_player.cc',
+	]
+
+	libs = [
+		'assets',
+		'ids',
+		'sim',
+		'math',
+	]
+
+	includes = [
+		'include',
+		'src',
+		'../math/include'
+	]
+
+	bld.stlib(
+		source=source,
+		target='libaudio',
+		name='audio',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

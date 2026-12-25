@@ -1,0 +1,154 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+import os
+import tarfile
+import urllib.request
+
+top = '.'
+PROJECT_NAME = 'rmlui'
+
+RMLUI_VER = '6.3'
+RMLUI_URL = 'https://github.com/mikke89/RmlUi/archive/refs/tags/%s.tar.gz' % RMLUI_VER
+RMLUI_DIR = 'RmlUi-%s' % RMLUI_VER
+
+
+def options(opt):
+	return
+
+
+def _apply_patch(conf, src_dir):
+	# Project patch (adds MSAA support used by wh-app-rmlui backend wrapper).
+	patch = os.path.normpath(os.path.join(conf.path.abspath(), '..', '..', 'cmake', 'patches', 'rmlui-sdl-gpu-msaa.patch'))
+	if not os.path.exists(patch):
+		return
+	marker = os.path.join(src_dir, '.wh_msaa_patch_applied')
+	if os.path.exists(marker):
+		return
+	conf.start_msg('Patching RmlUi')
+	# -N/--forward makes re-apply harmless; ignore failure when already applied.
+	os.system('patch -p1 -N --forward -d "%s" < "%s" > /tmp/rmlui_patch.log 2>&1' % (src_dir, patch))
+	try:
+		open(marker, 'w').close()
+	except Exception:
+		pass
+	conf.end_msg('ok')
+
+
+def _ensure_source(conf):
+	src_dir = os.path.join(conf.path.abspath(), RMLUI_DIR)
+	if os.path.isdir(src_dir):
+		_apply_patch(conf, src_dir)
+		return src_dir
+
+	archive = os.path.join(conf.path.abspath(), 'rmlui-%s.tar.gz' % RMLUI_VER)
+	if not os.path.exists(archive):
+		conf.start_msg('Downloading RmlUi %s' % RMLUI_VER)
+		try:
+			urllib.request.urlretrieve(RMLUI_URL, archive)
+			conf.end_msg('ok')
+		except Exception as e:
+			conf.end_msg('fail', color='RED')
+			conf.fatal('Cannot download RmlUi %s: %s' % (RMLUI_VER, e))
+
+	conf.start_msg('Extracting RmlUi %s' % RMLUI_VER)
+	try:
+		with tarfile.open(archive) as tf:
+			tf.extractall(conf.path.abspath())
+		conf.end_msg('ok')
+	except Exception as e:
+		conf.end_msg('fail', color='RED')
+		conf.fatal('Cannot extract RmlUi %s: %s' % (RMLUI_VER, e))
+
+	_apply_patch(conf, src_dir)
+	return src_dir
+
+
+def configure(conf):
+	# Prefer system RmlUi package when available.
+	if conf.check_cfg(package='RmlUi', args='--cflags --libs', uselib_store='RMLUI', mandatory=False):
+		conf.env.HAVE_SYSTEM_RMLUI = True
+		return
+
+	conf.env.HAVE_SYSTEM_RMLUI = False
+	conf.check_cfg(package='freetype2', args='--cflags --libs', uselib_store='FREETYPE2', mandatory=True)
+	conf.env.RMLUI_SRC = _ensure_source(conf)
+
+
+def build(bld):
+	if bld.env.HAVE_SYSTEM_RMLUI:
+		bld(name='rmlui_core', export_includes=[], use=['RMLUI'])
+		bld(name='rmlui_debugger', export_includes=[], use=['RMLUI'])
+		bld(name='rmlui_sdl_gpu', export_includes=[], use=['RMLUI'])
+		return
+
+	root = bld.root.find_dir(bld.env.RMLUI_SRC)
+	if not root:
+		bld.fatal('RmlUi source not found: %s (re-run configure)' % bld.env.RMLUI_SRC)
+
+	inc_node = root.find_dir('Include')
+	src_node = root.find_dir('Source')
+	backends = root.find_dir('Backends')
+	if not inc_node or not src_node:
+		bld.fatal('Unexpected RmlUi source layout in %s' % bld.env.RMLUI_SRC)
+
+	includes = [inc_node.abspath(), src_node.abspath()]
+	export_inc = [inc_node.abspath()]
+
+	core = src_node.find_dir('Core')
+	core_src = core.ant_glob('**/*.cpp') if core else []
+	bld.stlib(
+		source=core_src,
+		target='librmlui_core',
+		name='rmlui_core',
+		features='c cxx',
+		includes=includes,
+		export_includes=export_inc,
+		use=['FREETYPE2'],
+		defines=['RMLUI_STATIC_LIB', 'RMLUI_FONT_ENGINE_FREETYPE'],
+		export_defines=['RMLUI_STATIC_LIB'],
+		idx=bld.get_taskgen_count()
+	)
+
+	debug = src_node.find_dir('Debugger')
+	debug_src = debug.ant_glob('**/*.cpp') if debug else []
+	bld.stlib(
+		source=debug_src,
+		target='librmlui_debugger',
+		name='rmlui_debugger',
+		features='c cxx',
+		includes=includes,
+		export_includes=export_inc,
+		use=['rmlui_core', 'FREETYPE2'],
+		defines=['RMLUI_STATIC_LIB'],
+		idx=bld.get_taskgen_count()
+	)
+
+	backend_src = []
+	if backends:
+		for name in ['RmlUi_Renderer_SDL_GPU.cpp', 'RmlUi_Backend_SDL_GPU.cpp']:
+			n = backends.find_node(name)
+			if n:
+				backend_src = [n]
+				break
+
+	backend_includes = list(includes)
+	backend_export = list(export_inc)
+	if backends:
+		backend_includes.append(backends.abspath())
+		backend_export.append(backends.abspath())
+
+	if backend_src:
+		bld.stlib(
+			source=backend_src,
+			target='librmlui_sdl_gpu',
+			name='rmlui_sdl_gpu',
+			features='c cxx',
+			includes=backend_includes,
+			export_includes=backend_export,
+			use=['rmlui_core', 'SDL3', 'SDL3_IMAGE', 'FREETYPE2'],
+			defines=['RMLUI_STATIC_LIB'],
+			idx=bld.get_taskgen_count()
+		)
+	else:
+		bld(name='rmlui_sdl_gpu', export_includes=backend_export, use=['rmlui_core'])

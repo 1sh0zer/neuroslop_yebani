@@ -1,0 +1,48 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+import os, urllib.request
+
+top = '.'
+PROJECT_NAME = 'cxxopts'
+
+CXXOPTS_VER = 'v3.2.0'
+CXXOPTS_URL = 'https://raw.githubusercontent.com/jarro2783/cxxopts/%s/include/cxxopts.hpp' % CXXOPTS_VER
+
+
+def options(opt):
+	return
+
+
+def _ensure_header(conf):
+	inc = os.path.join(conf.path.abspath(), 'include')
+	hdr = os.path.join(inc, 'cxxopts.hpp')
+	if os.path.exists(hdr):
+		return inc
+	os.makedirs(inc, exist_ok=True)
+	conf.start_msg('Downloading cxxopts %s' % CXXOPTS_VER)
+	try:
+		urllib.request.urlretrieve(CXXOPTS_URL, hdr)
+		conf.end_msg('ok')
+	except Exception as e:
+		conf.end_msg('fail', color='RED')
+		conf.fatal('Cannot download cxxopts: %s' % e)
+	return inc
+
+
+def configure(conf):
+	# Prefer system header.
+	if conf.check(header_name='cxxopts.hpp', mandatory=False, uselib_store='CXXOPTS'):
+		conf.env.HAVE_SYSTEM_CXXOPTS = True
+		# no export include needed; system path
+		conf.env.CXXOPTS_INC = []
+		return
+	conf.env.HAVE_SYSTEM_CXXOPTS = False
+	conf.env.CXXOPTS_INC = _ensure_header(conf)
+
+
+def build(bld):
+	if bld.env.HAVE_SYSTEM_CXXOPTS:
+		bld(name='cxxopts', export_includes=[])
+	else:
+		bld(name='cxxopts', export_includes=[bld.env.CXXOPTS_INC])

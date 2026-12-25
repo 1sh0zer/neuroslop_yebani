@@ -10,6 +10,8 @@
 #include <rml_input.hh>
 #include <system.hh>
 
+#include <wh/sdl/files/read_file.hh>
+
 #include <RmlUi/Core/ComputedValues.h>
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Core.h>
@@ -35,7 +37,6 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
-#include <fstream>
 #include <functional>
 #include <iterator>
 #include <map>
@@ -446,17 +447,18 @@ std::expected<UI, std::string> UI::create(const sdl::GpuDevice& device, const sd
 }
 
 std::expected<void, std::string> UI::load_font(const std::filesystem::path& file) {
-    // Read here, not by RmlUi's file reader, whose C file calls can't open
-    // every path Windows can.
-    std::ifstream stream(file, std::ios::binary);
-    const std::string contents{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
-    if (contents.empty()) {
+    // Read through SDL, which also reads the APK's assets on Android.
+    const auto contents = sdl::read_file(file);
+    if (!contents) {
+        return std::unexpected(std::format("no font in {}: {}", utf8(file), contents.error()));
+    }
+    if (contents->empty()) {
         return std::unexpected(std::format("no font in {}", utf8(file)));
     }
 
     // Kept even when RmlUi refuses them, as it may hold some of their faces.
-    std::vector<Rml::byte>& kept = state_->fonts.emplace_back(contents.size());
-    std::ranges::transform(contents, kept.begin(), [](char unit) { return static_cast<Rml::byte>(unit); });
+    std::vector<Rml::byte>& kept = state_->fonts.emplace_back(contents->size());
+    std::ranges::transform(*contents, kept.begin(), [](std::uint8_t unit) { return static_cast<Rml::byte>(unit); });
     // With no family given, RmlUi takes the face's own family and style.
     if (!Rml::LoadFontFace(kept, "", Rml::Style::FontStyle::Normal)) {
         return std::unexpected(std::format("RmlUi can't read the font in {}", utf8(file)));

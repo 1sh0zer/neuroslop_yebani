@@ -1,0 +1,57 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'protocol'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/commands.cc',
+		'src/framing.cc',
+		'src/lan/discovery.cc',
+		'src/lobby/chat_box.cc',
+		'src/lobby/client.cc',
+		'src/lobby/host.cc',
+		'src/lobby/messages.cc',
+		'src/lobby/version_info.cc',
+		'src/lzss.cc',
+		'src/session/block_queue.cc',
+		'src/session/packet.cc',
+		'src/session/session.cc',
+		'src/session/stream_link.cc',
+		'src/wagame.cc',
+		'src/wagame_header.cc',
+		'src/wormnat/control.cc',
+		'src/wormnet/browse.cc',
+		'src/wormnet/host_address.cc',
+		'src/wormnet/http.cc',
+		'src/wormnet/irc.cc',
+		'src/wormnet/listing.cc',
+		'src/wormnet/page.cc',
+	]
+
+	libs = [
+		'ids',
+	]
+
+	includes = [
+		'include',
+		'src',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libprotocol',
+		name='protocol',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

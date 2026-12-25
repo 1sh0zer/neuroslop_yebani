@@ -1,0 +1,36 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'ui'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/sound.cc',
+		'src/ui_input.cc',
+	]
+
+	libs = [
+		'sdl',
+	]
+
+	includes = [
+		'include',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libui',
+		name='ui',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

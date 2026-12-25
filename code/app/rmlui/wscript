@@ -1,0 +1,49 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'rmlui'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/files.cc',
+		'src/hint_glyph_instancer.cc',
+		'src/hint_keys.cc',
+		'src/page_events.cc',
+		'src/page_scale.cc',
+		'src/renderer.cc',
+		'src/rml_input.cc',
+		'src/rml_names.cc',
+		'src/system.cc',
+		'src/ui.cc',
+	]
+
+	libs = [
+		'sdl',
+		'ui',
+		'rmlui_core',
+		'rmlui_debugger',
+		'rmlui_sdl_gpu',
+	]
+
+	includes = [
+		'include',
+		'src',
+	]
+
+	bld.stlib(
+		source=source,
+		target='librmlui',
+		name='rmlui',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

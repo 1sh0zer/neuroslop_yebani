@@ -1,0 +1,35 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'menu'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/menu.cc',
+		'src/menu_action.cc',
+		'src/menu_page.cc',
+	]
+
+	libs = []
+
+	includes = [
+		'include',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libmenu',
+		name='menu',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

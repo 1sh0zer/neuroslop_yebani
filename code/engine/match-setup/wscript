@@ -1,0 +1,53 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'match_setup'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/control_steps.cc',
+		'src/game_data_loader.cc',
+		'src/game_schemes.cc',
+		'src/live_request.cc',
+		'src/match_land.cc',
+		'src/match_setup.cc',
+		'src/online_request.cc',
+		'src/quick_options.cc',
+		'src/replay_map.cc',
+		'src/replay_request.cc',
+		'src/replay_speech.cc',
+		'src/scheme_rules.cc',
+		'src/scheme_weapons.cc',
+		'src/team_speech.cc',
+	]
+
+	libs = [
+		'sim',
+		'assets',
+		'filesystem',
+		'protocol',
+	]
+
+	includes = [
+		'include',
+		'src',
+		'../math/include'
+	]
+
+	bld.stlib(
+		source=source,
+		target='libmatch_setup',
+		name='match_setup',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

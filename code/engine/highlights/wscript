@@ -1,0 +1,41 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'highlights'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/analyze.cc',
+		'src/find_moments.cc',
+		'src/recorder.cc',
+	]
+
+	libs = [
+		'match_engine',
+		'sim',
+		'protocol',
+		'ids',
+		'math',
+	]
+
+	includes = [
+		'include',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libhighlights',
+		name='highlights',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

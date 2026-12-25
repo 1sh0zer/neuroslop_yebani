@@ -1,0 +1,42 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'sound'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/frontend_bank.cc',
+		'src/locked_mixer.cc',
+		'src/match_sound.cc',
+		'src/menu_sound.cc',
+	]
+
+	libs = [
+		'audio',
+		'assets',
+		'ids',
+		'sim',
+		'math',
+	]
+
+	includes = [
+		'include',
+	]
+
+	bld.stlib(
+		source=source,
+		target='libsound',
+		name='sound',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

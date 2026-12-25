@@ -1,0 +1,50 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'match_engine'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	source = [
+		'src/engine.cc',
+		'src/instant_replay.cc',
+		'src/load_progress.cc',
+		'src/network_frame.cc',
+		'src/playback.cc',
+		'src/recorded_steps.cc',
+		'src/recording.cc',
+		'src/replay_checks.cc',
+		'src/replay_steps.cc',
+		'src/round_end.cc',
+		'src/step_feed.cc',
+		'src/tell_loading.cc',
+	]
+
+	libs = [
+		'sim',
+		'protocol',
+		'math',
+	]
+
+	includes = [
+		'include',
+		'src',
+		'../math/include'
+	]
+
+	bld.stlib(
+		source=source,
+		target='libmatch_engine',
+		name='match_engine',
+		features='c cxx',
+		includes=includes,
+		use=libs,
+		export_includes=['include'],
+		idx=bld.get_taskgen_count()
+	)

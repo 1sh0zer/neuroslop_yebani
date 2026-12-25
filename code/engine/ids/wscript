@@ -1,0 +1,18 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+top = '.'
+PROJECT_NAME = 'ids'
+
+def options(opt):
+	return
+
+def configure(conf):
+	return
+
+def build(bld):
+	bld(
+		name = 'ids',
+		export_includes = ['include'],
+		includes = ['include']
+	)
