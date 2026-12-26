@@ -3165,6 +3165,12 @@ void RunningApp::follow_touch() {
     if (zoom_held_ && touch_input_.pinch_idle(now_ms_)) {
         apply_touch_frame(game::TouchFrame{});
     }
+
+    // The pause menu's pulse from a lifted finger, let go once read.
+    if (menu_click_until_ && now_ms_ >= *menu_click_until_) {
+        game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, false);
+        menu_click_until_.reset();
+    }
     const bool show = match != nullptr && touch_active();
     if (!show) {
         if (touch_overlay_shown_) {
@@ -3368,11 +3374,12 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
     const auto* match_screen = std::get_if<MatchScreen>(&screen_);
     const bool menu_open =
         match_screen != nullptr && match_screen->match().escape_menu() != game::EscapeMenuShown::NONE;
-    if (menu_finger_ && !menu_open) {
+    if ((menu_finger_ || menu_click_until_) && !menu_open) {
         // The menu closed under a driving finger (Back, say): let its
         // press go where the menu no longer reads it.
         game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, false);
         menu_finger_.reset();
+        menu_click_until_.reset();
     }
 
     if (taken || match_screen == nullptr) {
@@ -3388,9 +3395,13 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
     }
 
     // The pause menu is the game's own, drawn by the game and driven by
-    // the pointer: its cursor reads motion, its choices a press. A
-    // finger drives it as the mouse does — travel scaled from the
-    // pages' pixels to the HUD picture's, where the menu is drawn.
+    // the pointer: its cursor reads motion, and the choice under it
+    // while the pointer's primary is down — a held press would choose
+    // whatever the cursor starts on. So a finger drags the cursor (its
+    // travel scaled from the pages' pixels to the HUD picture's, where
+    // the menu is drawn) and lets go on it to choose: lifting pulses
+    // the press for a few frames, long enough for the menu to read it
+    // once (follow_touch lets it go).
     const game::PictureSizes sizes = match_screen->pictures();
     const float hud_scale_x = sizes.hud && sizes.world.width > 0
                                   ? static_cast<float>(sizes.hud->width) / static_cast<float>(sizes.world.width)
@@ -3402,7 +3413,6 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
         menu_finger_ = down->finger_id;
         menu_finger_x_ = down->x;
         menu_finger_y_ = down->y;
-        game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, true);
     } else if (const auto* moved = std::get_if<sdl::FingerMoved>(&event);
                moved != nullptr && menu_finger_ && moved->finger_id == *menu_finger_) {
         game_input_.apply_pointer_motion((moved->x - menu_finger_x_) * hud_scale_x,
@@ -3422,7 +3432,8 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
             return -1;
         }();
         if (lifted >= 0 && menu_finger_ && lifted == *menu_finger_) {
-            game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, false);
+            game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, true);
+            menu_click_until_ = time_ms + MENU_CLICK_MS;
             menu_finger_.reset();
         }
     }

@@ -667,11 +667,14 @@ private:
     std::optional<controls::TouchButton> zoom_held_;
     // The finger driving the game's pause menu pointer while the menu
     // is up, and where it last was: its travel moves the menu's cursor
-    // and its press is the menu's click, as the mouse's are. See
-    // route_touch.
+    // and its lifting pulses the menu's click. See route_touch.
     std::optional<std::int64_t> menu_finger_;
     float menu_finger_x_ = 0.0F;
     float menu_finger_y_ = 0.0F;
+    // How long the pause menu's press pulses after its finger lifts:
+    // long enough for the menu to read it once, then let go.
+    static constexpr std::uint64_t MENU_CLICK_MS = 120;
+    std::optional<std::uint64_t> menu_click_until_;
     std::vector<game::TouchButtonRect> touch_rects_;
     std::optional<game::TouchButtonRect> touch_done_rect_;
     bool touch_edit_pending_ = false;
