@@ -146,31 +146,44 @@ void TouchInput::finger_moved(const sdl::FingerMoved& moved, TouchFrame& frame) 
             pair.second_y = moved.y;
         }
 
-        // The pair's centre moving drags the camera, as one finger does;
-        // the fingers parting or closing zooms. A pinch about a still
-        // centre pans nothing.
-        const float centre_x = (pair.first_x + pair.second_x) / 2.0F;
-        const float centre_y = (pair.first_y + pair.second_y) / 2.0F;
-        frame.motion_x += (centre_x - centre_before_x) * sensitivity_;
-        frame.motion_y += (centre_y - centre_before_y) * sensitivity_;
-        const float start_x = (pair.first_down_x + pair.second_down_x) / 2.0F;
-        const float start_y = (pair.first_down_y + pair.second_down_y) / 2.0F;
-        if (!aiming() && distance(centre_x, centre_y, start_x, start_y) > slop()) {
-            frame.pan = true;
-        }
-
         const float now = distance(pair.first_x, pair.first_y, pair.second_x, pair.second_y);
         if (!pair.pinching && std::abs(now - pair.base) > pinch_slop()) {
             pair.pinching = true;
         }
 
-        if (pair.pinching) {
-            // Held (not pulsed) for as long as the fingers stay parted
-            // past where they met: spreading in, closing back out.
-            if (now > pair.base + pinch_slop()) {
-                frame.zoom_held = controls::TouchButton::ZOOM_IN;
-            } else if (now < pair.base - pinch_slop()) {
-                frame.zoom_held = controls::TouchButton::ZOOM_OUT;
+        // The zoom follows the spread's movement, not where the fingers
+        // rest: parting past the last reckoning zooms in, closing back
+        // zooms out, and a spread let rest zooms no more (the front end
+        // lets the held zoom go by pinch_idle). While the spread moves
+        // the pair's centre moves with it, but that is the pinch's doing,
+        // not a drag: the camera stays where it is.
+        bool zooming = false;
+        if (pair.pinching && now - pair.last_spread > spread_step()) {
+            frame.zoom_held = controls::TouchButton::ZOOM_IN;
+            zooming = true;
+        } else if (pair.pinching && pair.last_spread - now > spread_step()) {
+            frame.zoom_held = controls::TouchButton::ZOOM_OUT;
+            zooming = true;
+        }
+
+        if (std::abs(now - pair.last_spread) > spread_step()) {
+            pair.last_spread = now;
+            if (zooming) {
+                pair.last_zoom_ms = moved.time_ms;
+            }
+        }
+
+        if (!zooming) {
+            // The pair's centre moving drags the camera, as one finger
+            // does, where the spread itself is resting.
+            const float centre_x = (pair.first_x + pair.second_x) / 2.0F;
+            const float centre_y = (pair.first_y + pair.second_y) / 2.0F;
+            frame.motion_x += (centre_x - centre_before_x) * sensitivity_;
+            frame.motion_y += (centre_y - centre_before_y) * sensitivity_;
+            const float start_x = (pair.first_down_x + pair.second_down_x) / 2.0F;
+            const float start_y = (pair.first_down_y + pair.second_down_y) / 2.0F;
+            if (!aiming() && distance(centre_x, centre_y, start_x, start_y) > slop()) {
+                frame.pan = true;
             }
         }
         return;
@@ -233,6 +246,7 @@ void TouchInput::start_drag(std::int64_t finger, float x, float y, std::uint64_t
 }
 
 void TouchInput::start_pair(const Drag& drag, const sdl::FingerDown& down) {
+    const float base = distance(drag.last_x, drag.last_y, down.x, down.y);
     pair_ = Pair{
         .first_id = drag.finger,
         .second_id = down.finger_id,
@@ -244,10 +258,15 @@ void TouchInput::start_pair(const Drag& drag, const sdl::FingerDown& down) {
         .first_down_y = drag.down_y,
         .second_down_x = down.x,
         .second_down_y = down.y,
-        .base = distance(drag.last_x, drag.last_y, down.x, down.y),
+        .base = base,
         .second_down_ms = down.time_ms,
+        .last_spread = base,
     };
     drag_.reset();
+}
+
+bool TouchInput::pinch_idle(std::uint64_t now_ms) const {
+    return !pair_ || pair_->last_zoom_ms == 0 || now_ms >= pair_->last_zoom_ms + PINCH_REST_MS;
 }
 
 void TouchInput::end_pair(std::int64_t lifted, std::uint64_t now_ms, TouchFrame& frame) {

@@ -61,9 +61,20 @@ constexpr std::array ZOOM_ACTIONS{ZoomAction{.action = controls::Action::ZOOM_IN
 // `scale`: the screen in points. WA's HUD is drawn there at its own pixels
 // and spread over the screen as the picture shows, so on a dense display
 // (a phone) it is as large as the pages, not shrunk to absolute pixels on
-// a window-sized picture; at 1x it is the screen, as it was.
+// a window-sized picture; at 1x it is the screen, as it was. One thing is
+// drawn at its own pixels whatever the picture's size: the weapon panel,
+// 480 rows of it, centred with 24 of its raise above and below, so the
+// picture is never shorter than the panel it must hold (on a phone that
+// leaves the HUD smaller than the points would, and the panel fits).
+constexpr float PANEL_ROWS = 480.0F;
+constexpr float PANEL_RAISE = 24.0F;
+
 sdl::PixelSize hud_size(const sdl::PixelSize& screen, float scale) {
-    const float density = scale > 0.0F ? scale : 1.0F;
+    float density = scale > 0.0F ? scale : 1.0F;
+    if (screen.height > 0) {
+        density = std::min(density, static_cast<float>(screen.height) / (PANEL_ROWS + 2.0F * PANEL_RAISE));
+    }
+
     const auto logical = [density](std::int32_t pixels) {
         return std::max(std::int32_t{1}, static_cast<std::int32_t>(std::lround(static_cast<float>(pixels) / density)));
     };

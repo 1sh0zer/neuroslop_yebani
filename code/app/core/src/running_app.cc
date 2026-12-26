@@ -3122,9 +3122,9 @@ game::TouchMetrics RunningApp::touch_metrics() const {
     }
 
     // A touch button keeps its size at any resolution: the window's short
-    // side over 432, held between a point's least and most pixels.
+    // side over 480, held between a point's least and most pixels.
     const float short_side = static_cast<float>(std::min(metrics.width, metrics.height));
-    metrics.density = std::clamp(short_side / 432.0F, 1.0F, 4.5F);
+    metrics.density = std::clamp(short_side / 480.0F, 1.0F, 4.5F);
 
     // The safe area SDL gives is in the window's pixels; the buttons lie
     // in the pages', so it is scaled between the two here.
@@ -3158,6 +3158,12 @@ void RunningApp::follow_touch() {
         // match (a button, a camera drag) is let go, lest it stick where
         // its lifting finger is never heard.
         release_touch();
+    }
+
+    // A pinch's held zoom is let go where its fingers rest: at rest they
+    // send no event to let it go by, and held it would zoom to the end.
+    if (zoom_held_ && touch_input_.pinch_idle(now_ms_)) {
+        apply_touch_frame(game::TouchFrame{});
     }
     const bool show = match != nullptr && touch_active();
     if (!show) {

@@ -146,13 +146,35 @@ TEST_CASE("dragging two fingers together pans by their centre's motion", "[game]
     TouchInput input = input_with_buttons();
     down(input, 1, 200, 300, 0);
     down(input, 2, 300, 300, 10);
-    const auto dragged = moved(input, 1, 280, 340, 20);
+    // Both fingers travel together, a little at a time as fingers do: the
+    // spread between them rests, so the pair drags, as one finger does.
+    std::optional<TouchFrame> dragged;
+    for (std::int64_t round = 1; round <= 4; ++round) {
+        moved(input, 1, 200.0F + 10.0F * static_cast<float>(round), 300.0F + 5.0F * static_cast<float>(round),
+              static_cast<std::uint64_t>(round * 10));
+        dragged = moved(input, 2, 300.0F + 10.0F * static_cast<float>(round),
+                        300.0F + 5.0F * static_cast<float>(round), static_cast<std::uint64_t>(round * 10 + 5));
+    }
+
     REQUIRE(dragged.has_value());
-    // The diagonal move also closes the pair's distance, past its base.
-    CHECK(dragged->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_OUT});
-    CHECK(close(dragged->motion_x, 40.0F));
-    CHECK(close(dragged->motion_y, 20.0F));
+    CHECK_FALSE(dragged->zoom_held.has_value());
+    CHECK(close(dragged->motion_x, 5.0F));
+    CHECK(close(dragged->motion_y, 2.5F));
     CHECK(dragged->pan);
+}
+
+TEST_CASE("a pinch zooms without moving the camera", "[game]") {
+    TouchInput input = input_with_buttons();
+    down(input, 1, 200, 300, 0);
+    down(input, 2, 300, 300, 10);
+    // Off-centre and diagonal, as a real pinch is: the centre travels, but
+    // only because the fingers part.
+    const auto pinched = moved(input, 2, 420, 360, 20);
+    REQUIRE(pinched.has_value());
+    CHECK(pinched->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_IN});
+    CHECK(close(pinched->motion_x, 0.0F));
+    CHECK(close(pinched->motion_y, 0.0F));
+    CHECK_FALSE(pinched->pan);
 }
 
 TEST_CASE("the sensitivity scales a drag", "[game]") {
@@ -185,8 +207,16 @@ TEST_CASE("spreading two fingers holds zoom in, closing them back holds zoom out
     REQUIRE(spread.has_value());
     CHECK(spread->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_IN});
     CHECK_FALSE(has(spread, TouchButton::FIRE, true));
+    CHECK_FALSE(input.pinch_idle(100));
+    CHECK(input.pinch_idle(181));
 
-    const auto closed = moved(input, 2, 250, 300, 40);
+    // Drawing the fingers back in, even while still far parted, zooms out:
+    // the zoom follows their movement, not where they rest.
+    const auto closing = moved(input, 2, 450, 300, 40);
+    REQUIRE(closing.has_value());
+    CHECK(closing->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_OUT});
+
+    const auto closed = moved(input, 2, 250, 300, 50);
     REQUIRE(closed.has_value());
     CHECK(closed->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_OUT});
 

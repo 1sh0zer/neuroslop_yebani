@@ -26,9 +26,11 @@ namespace wh::game {
 // A finger frame's business: buttons to press or release (in order), the
 // pointer's motion to add (a drag's, scaled by the sensitivity), whether
 // that motion drags the camera rather than aims, and the zoom button the
-// pinch holds down this frame (ZOOM_IN spreading, ZOOM_OUT closing,
-// neither where no pinch is parting: held, not pulsed, since a press and
-// release inside one frame is read by no step).
+// pinch is holding down this frame (ZOOM_IN while the fingers part,
+// ZOOM_OUT while they close, neither where the spread rests: held while
+// moving, not pulsed, since a press and release inside one frame is read
+// by no step, and let go once the fingers rest, lest a held spread zoom
+// on to the end).
 struct TouchFrame {
     std::vector<controls::TouchButtonEvent> buttons;
     float motion_x = 0.0F;
@@ -65,6 +67,10 @@ public:
     [[nodiscard]] std::vector<controls::TouchButtonEvent> reset();
 
     [[nodiscard]] bool in_drag() const { return drag_.has_value(); }
+    // Whether no pinch has moved for a while (or none is down): where a
+    // held zoom should be let go, since fingers at rest send no events
+    // to let it go by.
+    [[nodiscard]] bool pinch_idle(std::uint64_t now_ms) const;
     [[nodiscard]] bool button_held(controls::TouchButton button) const {
         return held_count_.at(static_cast<std::size_t>(button)) > 0;
     }
@@ -108,6 +114,11 @@ private:
         float base = 0.0F;
         std::uint64_t second_down_ms = 0;
         bool pinching = false;
+        // The spread at the last zoom decision, and when the pinch last
+        // moved: the zoom follows the fingers' movement by these, not
+        // where they merely rest.
+        float last_spread = 0.0F;
+        std::uint64_t last_zoom_ms = 0;
     };
 
     // A tap must be let go within this to count as one (for the double tap
@@ -121,9 +132,17 @@ private:
     // How far the pinch must part from where it started, in points, before
     // it zooms rather than taps.
     static constexpr float PINCH_SLOP_POINTS = 12.0F;
+    // How far the fingers' spread must grow or shrink, in points, from
+    // where it was last reckoned before the pinch counts as moving (and
+    // so zooms, and does not pan): a two-finger drag that keeps its
+    // spread within this pans, as one finger does.
+    static constexpr float SPREAD_STEP_POINTS = 10.0F;
+    // How long the pinch may rest before its held zoom is let go.
+    static constexpr std::uint64_t PINCH_REST_MS = 150;
 
     [[nodiscard]] float slop() const { return PRESS_SLOP_POINTS * density_; }
     [[nodiscard]] float pinch_slop() const { return PINCH_SLOP_POINTS * density_; }
+    [[nodiscard]] float spread_step() const { return SPREAD_STEP_POINTS * density_; }
     [[nodiscard]] std::optional<controls::TouchButton> button_at(float x, float y) const;
     [[nodiscard]] std::vector<Pressed>::iterator press_of(std::int64_t finger);
     // Whether an AIM button is held by some finger: a drag then aims,
