@@ -3166,10 +3166,29 @@ void RunningApp::follow_touch() {
         apply_touch_frame(game::TouchFrame{});
     }
 
-    // The pause menu's pulse from a lifted finger, let go once read.
+    // The pause menu's pulse from a lifted finger (or FIRE pressed),
+    // let go once read, its button unlit with it.
     if (menu_click_until_ && now_ms_ >= *menu_click_until_) {
         game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, false);
         menu_click_until_.reset();
+        if (touch_overlay_shown_) {
+            ui_.set_element_class(TOUCH_OVERLAY_NAME,
+                                  TOUCH_ELEMENTS.at(static_cast<std::size_t>(controls::TouchButton::FIRE)),
+                                  "held", false);
+        }
+    }
+
+    // UP/DOWN held over the pause menu step its cursor again and again.
+    if (!menu_holds_.empty() && match != nullptr &&
+        match->match().escape_menu() != game::EscapeMenuShown::NONE) {
+        for (auto& entry : menu_holds_) {
+            MenuHold& hold = entry.second;
+            if (now_ms_ >= hold.last_step_ms + MENU_STEP_MS) {
+                game_input_.apply_pointer_motion(
+                    0.0F, hold.button == controls::TouchButton::AIM_UP ? -MENU_STEP : MENU_STEP);
+                hold.last_step_ms = now_ms_;
+            }
+        }
     }
     const bool show = match != nullptr && touch_active();
     if (!show) {
@@ -3374,12 +3393,13 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
     const auto* match_screen = std::get_if<MatchScreen>(&screen_);
     const bool menu_open =
         match_screen != nullptr && match_screen->match().escape_menu() != game::EscapeMenuShown::NONE;
-    if ((menu_finger_ || menu_click_until_) && !menu_open) {
+    if ((menu_finger_ || menu_click_until_ || !menu_holds_.empty()) && !menu_open) {
         // The menu closed under a driving finger (Back, say): let its
         // press go where the menu no longer reads it.
         game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, false);
         menu_finger_.reset();
         menu_click_until_.reset();
+        menu_holds_.clear();
     }
 
     if (taken || match_screen == nullptr) {
@@ -3409,12 +3429,49 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
     const float hud_scale_y = sizes.hud && sizes.world.height > 0
                                   ? static_cast<float>(sizes.hud->height) / static_cast<float>(sizes.world.height)
                                   : 1.0F;
-    if (const auto* down = std::get_if<sdl::FingerDown>(&event); down != nullptr && !menu_finger_) {
+    // The overlay's own buttons lie over the menu too, and do its work
+    // in discrete steps: UP and DOWN step its cursor a row (held, they
+    // step again and again, in follow_touch), FIRE chooses. A finger
+    // elsewhere drags the cursor, as above.
+    std::optional<controls::TouchButton> pressed_button;
+    if (const auto* down = std::get_if<sdl::FingerDown>(&event); down != nullptr) {
+        for (const game::TouchButtonRect& rect : touch_rects_) {
+            if (rect.contains(down->x, down->y)) {
+                pressed_button = rect.button;
+                break;
+            }
+        }
+    }
+
+    const auto step_menu = [this](controls::TouchButton button) {
+        game_input_.apply_pointer_motion(0.0F,
+                                         button == controls::TouchButton::AIM_UP ? -MENU_STEP : MENU_STEP);
+    };
+    const auto light_button = [this](controls::TouchButton button, bool held) {
+        if (touch_overlay_shown_) {
+            ui_.set_element_class(TOUCH_OVERLAY_NAME,
+                                  TOUCH_ELEMENTS.at(static_cast<std::size_t>(button)), "held", held);
+        }
+    };
+
+    if (const auto* down = std::get_if<sdl::FingerDown>(&event);
+        down != nullptr && pressed_button &&
+        (*pressed_button == controls::TouchButton::AIM_UP || *pressed_button == controls::TouchButton::AIM_DOWN)) {
+        step_menu(*pressed_button);
+        light_button(*pressed_button, true);
+        menu_holds_[down->finger_id] = MenuHold{.button = *pressed_button, .last_step_ms = time_ms};
+    } else if (const auto* down = std::get_if<sdl::FingerDown>(&event);
+               down != nullptr && pressed_button && *pressed_button == controls::TouchButton::FIRE) {
+        light_button(*pressed_button, true);
+        game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, true);
+        menu_click_until_ = time_ms + MENU_CLICK_MS;
+    } else if (const auto* down = std::get_if<sdl::FingerDown>(&event); down != nullptr && !menu_finger_) {
         menu_finger_ = down->finger_id;
         menu_finger_x_ = down->x;
         menu_finger_y_ = down->y;
     } else if (const auto* moved = std::get_if<sdl::FingerMoved>(&event);
-               moved != nullptr && menu_finger_ && moved->finger_id == *menu_finger_) {
+               moved != nullptr && menu_finger_ && moved->finger_id == *menu_finger_ &&
+               !menu_holds_.contains(moved->finger_id)) {
         game_input_.apply_pointer_motion((moved->x - menu_finger_x_) * hud_scale_x,
                                          (moved->y - menu_finger_y_) * hud_scale_y);
         menu_finger_x_ = moved->x;
@@ -3431,10 +3488,15 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
 
             return -1;
         }();
-        if (lifted >= 0 && menu_finger_ && lifted == *menu_finger_) {
-            game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, true);
-            menu_click_until_ = time_ms + MENU_CLICK_MS;
-            menu_finger_.reset();
+        if (lifted >= 0) {
+            if (const auto held = menu_holds_.find(lifted); held != menu_holds_.end()) {
+                light_button(held->second.button, false);
+                menu_holds_.erase(held);
+            } else if (menu_finger_ && lifted == *menu_finger_) {
+                game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, true);
+                menu_click_until_ = time_ms + MENU_CLICK_MS;
+                menu_finger_.reset();
+            }
         }
     }
 }
