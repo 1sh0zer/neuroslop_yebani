@@ -101,6 +101,10 @@ public:
     // The pointer shown over the middle of choice 0's box (the last such
     // choice).
     void point_at_first();
+    // The pointer shown over the middle of the choice `rows` from the one
+    // under it, as the weapon panel steps its lit cell: clamped to the
+    // choices, and to the first when the pointer is over none.
+    void step_selection(std::int32_t rows);
     // The pointer moved by (`dx`, `dy`) and shown, within the bounds.
     void move_pointer(std::int32_t dx, std::int32_t dy);
 

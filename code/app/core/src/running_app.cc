@@ -3178,18 +3178,6 @@ void RunningApp::follow_touch() {
         }
     }
 
-    // UP/DOWN held over the pause menu step its cursor again and again.
-    if (!menu_holds_.empty() && match != nullptr &&
-        match->match().escape_menu() != game::EscapeMenuShown::NONE) {
-        for (auto& entry : menu_holds_) {
-            MenuHold& hold = entry.second;
-            if (now_ms_ >= hold.last_step_ms + MENU_STEP_MS) {
-                game_input_.apply_pointer_motion(
-                    0.0F, hold.button == controls::TouchButton::AIM_UP ? -MENU_STEP : MENU_STEP);
-                hold.last_step_ms = now_ms_;
-            }
-        }
-    }
     const bool show = match != nullptr && touch_active();
     if (!show) {
         if (touch_overlay_shown_) {
@@ -3393,13 +3381,20 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
     const auto* match_screen = std::get_if<MatchScreen>(&screen_);
     const bool menu_open =
         match_screen != nullptr && match_screen->match().escape_menu() != game::EscapeMenuShown::NONE;
-    if ((menu_finger_ || menu_click_until_ || !menu_holds_.empty()) && !menu_open) {
+    if ((menu_finger_ || menu_click_until_ || !menu_buttons_.empty()) && !menu_open) {
         // The menu closed under a driving finger (Back, say): let its
         // press go where the menu no longer reads it.
         game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, false);
         menu_finger_.reset();
         menu_click_until_.reset();
-        menu_holds_.clear();
+        for (const auto& held : menu_buttons_) {
+            if (touch_overlay_shown_) {
+                ui_.set_element_class(TOUCH_OVERLAY_NAME,
+                                      TOUCH_ELEMENTS.at(static_cast<std::size_t>(held.second)), "held", false);
+            }
+        }
+
+        menu_buttons_.clear();
     }
 
     if (taken || match_screen == nullptr) {
@@ -3429,9 +3424,9 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
     const float hud_scale_y = sizes.hud && sizes.world.height > 0
                                   ? static_cast<float>(sizes.hud->height) / static_cast<float>(sizes.world.height)
                                   : 1.0F;
-    // The overlay's own buttons lie over the menu too, and do its work
-    // in discrete steps: UP and DOWN step its cursor a row (held, they
-    // step again and again, in follow_touch), FIRE chooses. A finger
+    // The overlay's own buttons lie over the menu too, and work it as
+    // they work the weapon panel: UP and DOWN step its choice (the
+    // confirmation's answers too), FIRE picks the choice lit. A finger
     // elsewhere drags the cursor, as above.
     std::optional<controls::TouchButton> pressed_button;
     if (const auto* down = std::get_if<sdl::FingerDown>(&event); down != nullptr) {
@@ -3443,10 +3438,6 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
         }
     }
 
-    const auto step_menu = [this](controls::TouchButton button) {
-        game_input_.apply_pointer_motion(0.0F,
-                                         button == controls::TouchButton::AIM_UP ? -MENU_STEP : MENU_STEP);
-    };
     const auto light_button = [this](controls::TouchButton button, bool held) {
         if (touch_overlay_shown_) {
             ui_.set_element_class(TOUCH_OVERLAY_NAME,
@@ -3457,9 +3448,9 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
     if (const auto* down = std::get_if<sdl::FingerDown>(&event);
         down != nullptr && pressed_button &&
         (*pressed_button == controls::TouchButton::AIM_UP || *pressed_button == controls::TouchButton::AIM_DOWN)) {
-        step_menu(*pressed_button);
+        match_screen->match().step_escape_selection(*pressed_button == controls::TouchButton::AIM_UP ? -1 : 1);
         light_button(*pressed_button, true);
-        menu_holds_[down->finger_id] = MenuHold{.button = *pressed_button, .last_step_ms = time_ms};
+        menu_buttons_[down->finger_id] = *pressed_button;
     } else if (const auto* down = std::get_if<sdl::FingerDown>(&event);
                down != nullptr && pressed_button && *pressed_button == controls::TouchButton::FIRE) {
         light_button(*pressed_button, true);
@@ -3471,7 +3462,7 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
         menu_finger_y_ = down->y;
     } else if (const auto* moved = std::get_if<sdl::FingerMoved>(&event);
                moved != nullptr && menu_finger_ && moved->finger_id == *menu_finger_ &&
-               !menu_holds_.contains(moved->finger_id)) {
+               !menu_buttons_.contains(moved->finger_id)) {
         game_input_.apply_pointer_motion((moved->x - menu_finger_x_) * hud_scale_x,
                                          (moved->y - menu_finger_y_) * hud_scale_y);
         menu_finger_x_ = moved->x;
@@ -3489,9 +3480,9 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
             return -1;
         }();
         if (lifted >= 0) {
-            if (const auto held = menu_holds_.find(lifted); held != menu_holds_.end()) {
-                light_button(held->second.button, false);
-                menu_holds_.erase(held);
+            if (const auto held = menu_buttons_.find(lifted); held != menu_buttons_.end()) {
+                light_button(held->second, false);
+                menu_buttons_.erase(held);
             } else if (menu_finger_ && lifted == *menu_finger_) {
                 game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, true);
                 menu_click_until_ = time_ms + MENU_CLICK_MS;

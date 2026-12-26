@@ -268,6 +268,10 @@ public:
     // gamepad's START) takes the pointer. Offline the match waits while one
     // does; over a network it plays on.
     [[nodiscard]] EscapeMenuShown escape_menu() const;
+    // The pause menu's choice stepped by `rows` (the front end's UP/DOWN,
+    // as its weapon panel steps its lit cell): nothing while the menu is
+    // closed or the match unshown.
+    void step_escape_selection(std::int32_t rows) const;
     // Whether the front end's own weapon panel is open, where this machine
     // plays: while it is, a touch drag steers its cursor and must not drag
     // the camera instead.

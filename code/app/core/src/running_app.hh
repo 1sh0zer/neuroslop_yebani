@@ -676,17 +676,10 @@ private:
     static constexpr std::uint64_t MENU_CLICK_MS = 120;
     std::optional<std::uint64_t> menu_click_until_;
     // Fingers holding the overlay's UP/DOWN buttons while the pause menu
-    // is up, and when each last stepped the menu's cursor: held, they
-    // step it repeatedly, as a held key does. See route_touch.
-    struct MenuHold {
-        controls::TouchButton button = controls::TouchButton::AIM_UP;
-        std::uint64_t last_step_ms = 0;
-    };
-    std::map<std::int64_t, MenuHold> menu_holds_;
-    // One step of the menu's cursor in the HUD picture's pixels (about
-    // a row of its choices), and how often a held UP/DOWN steps it.
-    static constexpr float MENU_STEP = 12.0F;
-    static constexpr std::uint64_t MENU_STEP_MS = 120;
+    // is up, for their lighting: a press steps the menu's choice once, as
+    // the weapon panel's keys step its lit cell, and holding does not
+    // repeat. See route_touch.
+    std::map<std::int64_t, controls::TouchButton> menu_buttons_;
     std::vector<game::TouchButtonRect> touch_rects_;
     std::optional<game::TouchButtonRect> touch_done_rect_;
     bool touch_edit_pending_ = false;

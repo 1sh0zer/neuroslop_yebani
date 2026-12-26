@@ -1486,6 +1486,12 @@ EscapeMenuShown Match::escape_menu() const {
     return EscapeMenuShown::NONE;
 }
 
+void Match::step_escape_selection(std::int32_t rows) const {
+    if (playing_->resources) {
+        EscapeMenu::step_selection(playing_->engine, *playing_->resources, rows);
+    }
+}
+
 bool Match::panel_open() const { return playing_->keys && playing_->keys->input.panel().open(); }
 
 std::shared_ptr<sound::MatchSound> Match::sound() const { return playing_->sound; }

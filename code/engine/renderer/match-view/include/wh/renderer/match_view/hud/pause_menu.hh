@@ -155,6 +155,9 @@ public:
                          FontTextDriver& fonts);
     // The buttons are consumed whatever happens.
     MenuPress press_confirmation(std::int32_t dx, std::int32_t dy, bool primary);
+    // The shown view's pointer stepped to the choice `rows` from the one
+    // under it: the menu's choices, or the confirmation's answers.
+    void step_selection(MenuOpen open, std::int32_t rows);
 
     // The slides: the menu toward 1.0 while either is open, by the frame's
     // speed factor (3.75 a second, the engine clock's frame speed) at least;

@@ -141,6 +141,20 @@ void MenuView::point_at_first() {
     }
 }
 
+void MenuView::step_selection(std::int32_t rows) {
+    if (items_.empty() || rows == 0) {
+        return;
+    }
+
+    const std::int32_t current = hit(pointer_x_, pointer_y_);
+    const auto last = static_cast<std::int32_t>(items_.size()) - 1;
+    const std::int32_t target = current < 0 ? 0 : std::clamp(current + rows, 0, last);
+    const Item& item = items_[static_cast<std::size_t>(target)];
+    pointer_x_ = wrapping_add(item.left, item.right) / 2;
+    pointer_y_ = wrapping_add(item.top, item.bottom) / 2;
+    pointer_shown_ = true;
+}
+
 void MenuView::move_pointer(std::int32_t dx, std::int32_t dy) {
     pointer_x_ = wrapping_add(pointer_x_, dx);
     pointer_y_ = wrapping_add(pointer_y_, dy);

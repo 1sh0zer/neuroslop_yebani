@@ -246,6 +246,34 @@ TEST_CASE("the confirmation answers no, or yes to the choice the menu's pointer 
     CHECK(menu.press_confirmation(0, 0, true) == taken(MenuPress::Kind::CHOSEN, MenuChoice::SUDDEN_DEATH));
 }
 
+TEST_CASE("stepping steps the menu's choice and the confirmation's answer, like the panel's cell",
+          "[pause-menu]") {
+    Fonts fonts;
+    PauseMenu menu = every_choice(fonts);
+
+    // From nowhere over a choice, a step down lands on Minimise, the first.
+    menu.step_selection(MenuOpen::MENU, 1);
+    CHECK(menu.press_menu(0, 0, true, words(), fonts.driver).kind == MenuPress::Kind::MINIMISE);
+
+    // Two down and a press asks to confirm Draw; the answer starts on Yes.
+    menu.step_selection(MenuOpen::MENU, 2);
+    const MenuPress asked = menu.press_menu(0, 0, true, words(), fonts.driver);
+    CHECK(asked == taken(MenuPress::Kind::ASKED, MenuChoice::DRAW));
+
+    // In the confirmation a step moves between its answers: down to No,
+    // back up to Yes, and Yes answers the choice Draw.
+    menu.step_selection(MenuOpen::CONFIRMATION, 1);
+    menu.step_selection(MenuOpen::CONFIRMATION, -1);
+    CHECK(menu.press_confirmation(0, 0, true) == taken(MenuPress::Kind::CHOSEN, MenuChoice::DRAW));
+
+    // Stepping while nothing is open moves nothing.
+    const std::int32_t x = menu.menu_view().pointer_x();
+    const std::int32_t y = menu.menu_view().pointer_y();
+    menu.step_selection(MenuOpen::NONE, 1);
+    CHECK(menu.menu_view().pointer_x() == x);
+    CHECK(menu.menu_view().pointer_y() == y);
+}
+
 TEST_CASE("the menu slides in while open and the confirmation while it asks", "[pause-menu]") {
     Fonts fonts;
     PauseMenu menu = every_choice(fonts);

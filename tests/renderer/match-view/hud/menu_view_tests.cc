@@ -114,6 +114,33 @@ TEST_CASE("the pointer goes to the middle of the last choice 0", "[menu-view]") 
     CHECK(view.pointer_y() == (40 + 51) / 2);
 }
 
+TEST_CASE("stepping moves the pointer between choices, clamped, to the first from nowhere", "[menu-view]") {
+    Fonts fonts;
+    MenuView view(100, 80, BACKDROP, FRAME);
+    REQUIRE(view.add(fonts.driver, 50, 3, "AB", 4, true));
+    REQUIRE(view.add(fonts.driver, 50, 4, "CD", 24, true));
+    REQUIRE(view.add(fonts.driver, 50, 5, "EF", 44, true));
+    const auto hit = [&view] { return view.hit(view.pointer_x(), view.pointer_y()); };
+
+    // The pointer starts in the middle, over none: a step lands on the first.
+    CHECK(hit() == -1);
+    view.step_selection(1);
+    CHECK(view.pointer_shown());
+    CHECK(hit() == 0);
+    view.step_selection(1);
+    CHECK(hit() == 1);
+    view.step_selection(5);
+    CHECK(hit() == 2);
+    view.step_selection(1);
+    CHECK(hit() == 2);
+    view.step_selection(-1);
+    CHECK(hit() == 1);
+    view.step_selection(0);
+    CHECK(hit() == 1);
+    view.step_selection(-5);
+    CHECK(hit() == 0);
+}
+
 TEST_CASE("a press picks the choice under the pointer, or moves a slider", "[menu-view]") {
     Fonts fonts;
     MenuView view(100, 40, BACKDROP, FRAME);

@@ -58,6 +58,10 @@ public:
     static void slide(const match_engine::Engine& engine, renderer::match_view::PauseMenu& pictures,
                       const FrameSlew& slew);
 
+    // The shown menu's choice stepped by `rows`, as a front end steps its
+    // own weapon panel's lit cell.
+    static void step_selection(const match_engine::Engine& engine, MatchResources& resources, std::int32_t rows);
+
 private:
     // The menu's pictures drawn as it opens.
     static void open_pictures(const match_engine::Engine& engine, MatchResources& resources,
