@@ -470,6 +470,14 @@ private:
     // and the part of it a finger can reach.
     [[nodiscard]] game::TouchLayoutConfig touch_layout() const;
     [[nodiscard]] game::TouchMetrics touch_metrics() const;
+    // How the window's pixels (where the fingers and the mouse arrive)
+    // scale into the pages' pixels (where they are drawn and laid out):
+    // one where the two are the same size, as on a desktop and in software
+    // rendering. On Android the window's pixels are the surface's points
+    // and the pages are laid out over the swapchain's pixels, several
+    // times more; a finger there is scaled up by this before it meets a
+    // page or a touch button, or it lands on the wrong part of both.
+    [[nodiscard]] std::pair<float, float> pointer_scale() const;
     // Whether the overlay shows: a touch screen is there, and the settings
     // have it on with buttons to show.
     [[nodiscard]] bool touch_active() const;
@@ -565,6 +573,7 @@ private:
     bool settings_changed_ = false;
     // The scale the Display section shows in use.
     float shown_ui_scale_ = 0.0F;
+    sdl::PixelSize shown_ui_size_;
     // A volume moved or the name typed since the last advance, and when the
     // last of them was, in the app's milliseconds, until the settings say so.
     bool held_change_ = false;
@@ -653,6 +662,9 @@ private:
     // A touch drag is panning the camera with the pointer's primary
     // button held, as a mouse drag holds it.
     bool pan_held_ = false;
+    // The zoom button a pinch holds down, where it holds one: let go
+    // where the pinch ends or turns the other way.
+    std::optional<controls::TouchButton> zoom_held_;
     std::vector<game::TouchButtonRect> touch_rects_;
     std::optional<game::TouchButtonRect> touch_done_rect_;
     bool touch_edit_pending_ = false;

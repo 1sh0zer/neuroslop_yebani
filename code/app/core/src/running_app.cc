@@ -98,6 +98,7 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -524,7 +525,9 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     rmlui::UI* interface = &**ui;
     interface->set_scale(Settings::UI::pixels_a_dp(checked.ui.scale));
     if (const auto size = sdl::pixel_size(*window); size) {
-        spdlog::info("display scale {} on a {}x{} window", sdl::pixel_density(*window), size->width, size->height);
+        const sdl::SafeArea safe = sdl::safe_area(*window);
+        spdlog::info("display scale {} on a {}x{} window, safe area {}x{} at {},{}", sdl::pixel_density(*window),
+                     size->width, size->height, safe.width, safe.height, safe.x, safe.y);
     }
 
     const auto folder = sdl::asset_folder();
@@ -2043,14 +2046,25 @@ void RunningApp::handle(const sdl::MouseButtonChanged& changed) {
         return;
     }
 
-    const bool taken = to_interface(changed);
+    // The pages hear the mouse in their own pixels, as they hear a finger.
+    sdl::MouseButtonChanged placed = changed;
+    const auto [scale_x, scale_y] = pointer_scale();
+    placed.x *= scale_x;
+    placed.y *= scale_y;
+    const bool taken = to_interface(placed);
     if (!taken || !changed.down) {
         game_input_.apply(changed);
     }
 }
 
 void RunningApp::handle(const sdl::MouseMoved& moved) {
-    if (!to_interface(moved)) {
+    sdl::MouseMoved placed = moved;
+    const auto [scale_x, scale_y] = pointer_scale();
+    placed.x *= scale_x;
+    placed.y *= scale_y;
+    placed.dx *= scale_x;
+    placed.dy *= scale_y;
+    if (!to_interface(placed)) {
         game_input_.apply(moved);
     }
 }
@@ -3068,6 +3082,12 @@ void RunningApp::set_volume(Settings::Sound::Volume which, int volume) {
 
 void RunningApp::update_ui(const sdl::PixelSize& size) {
     ui_.update(size);
+    if (size.width != shown_ui_size_.width || size.height != shown_ui_size_.height) {
+        shown_ui_size_ = size;
+        const auto [scale_x, scale_y] = pointer_scale();
+        spdlog::info("pages at {}x{}, finger scale {:.3f}x{:.3f}", size.width, size.height, scale_x, scale_y);
+    }
+
     if (const float scale = ui_.scale(); scale != shown_ui_scale_) {
         shown_ui_scale_ = scale;
         show_ui_scale_now(ui_);
@@ -3076,9 +3096,27 @@ void RunningApp::update_ui(const sdl::PixelSize& size) {
 
 game::TouchLayoutConfig RunningApp::touch_layout() const { return touch_layout_of(settings_.touch); }
 
+std::pair<float, float> RunningApp::pointer_scale() const {
+    const sdl::PixelSize pages = ui_.dimensions();
+    const auto window = sdl::pixel_size(window_);
+    if (!window || pages.width <= 0 || pages.height <= 0 || window->width <= 0 || window->height <= 0) {
+        return {1.0F, 1.0F};
+    }
+
+    return {static_cast<float>(pages.width) / static_cast<float>(window->width),
+            static_cast<float>(pages.height) / static_cast<float>(window->height)};
+}
+
 game::TouchMetrics RunningApp::touch_metrics() const {
     game::TouchMetrics metrics;
-    if (const auto size = sdl::pixel_size(window_); size) {
+    // The buttons lie where the pages lie, in the pages' pixels: the size
+    // the last update laid them out at (the window's own where there are
+    // no pages yet).
+    const sdl::PixelSize pages = ui_.dimensions();
+    if (pages.width > 0 && pages.height > 0) {
+        metrics.width = pages.width;
+        metrics.height = pages.height;
+    } else if (const auto size = sdl::pixel_size(window_); size) {
         metrics.width = size->width;
         metrics.height = size->height;
     }
@@ -3088,11 +3126,15 @@ game::TouchMetrics RunningApp::touch_metrics() const {
     const float short_side = static_cast<float>(std::min(metrics.width, metrics.height));
     metrics.density = std::clamp(short_side / 432.0F, 1.0F, 4.5F);
 
+    // The safe area SDL gives is in the window's pixels; the buttons lie
+    // in the pages', so it is scaled between the two here.
     const sdl::SafeArea safe = sdl::safe_area(window_);
-    metrics.safe_x = safe.x;
-    metrics.safe_y = safe.y;
-    metrics.safe_width = safe.width;
-    metrics.safe_height = safe.height;
+    const auto [scale_x, scale_y] = pointer_scale();
+    const auto scaled = [](int side, float scale) { return static_cast<int>(std::lround(static_cast<float>(side) * scale)); };
+    metrics.safe_x = scaled(safe.x, scale_x);
+    metrics.safe_y = scaled(safe.y, scale_y);
+    metrics.safe_width = scaled(safe.width, scale_x);
+    metrics.safe_height = scaled(safe.height, scale_y);
     return metrics;
 }
 
@@ -3213,7 +3255,26 @@ void RunningApp::follow_touch() {
     }
 }
 
-void RunningApp::route_touch(const sdl::Event& event) {
+void RunningApp::route_touch(const sdl::Event& unplaced) {
+    // A finger arrives in the window's pixels; the pages and the touch
+    // buttons lie in the pages' pixels (see pointer_scale). Placed here,
+    // once, so everything below meets the finger where it was drawn.
+    sdl::Event placed = unplaced;
+    const auto [scale_x, scale_y] = pointer_scale();
+    if (scale_x != 1.0F || scale_y != 1.0F) {
+        std::visit(
+            [scale_x, scale_y](auto& happened) {
+                using Happened = std::decay_t<decltype(happened)>;
+                if constexpr (std::is_same_v<Happened, sdl::FingerDown> || std::is_same_v<Happened, sdl::FingerMoved> ||
+                              std::is_same_v<Happened, sdl::FingerUp> || std::is_same_v<Happened, sdl::FingerCanceled>) {
+                    happened.x *= scale_x;
+                    happened.y *= scale_y;
+                }
+            },
+            placed);
+    }
+
+    const sdl::Event& event = placed;
     std::uint64_t time_ms = now_ms_;
     if (const auto* down = std::get_if<sdl::FingerDown>(&event)) {
         time_ms = down->time_ms;
@@ -3330,11 +3391,19 @@ void RunningApp::apply_touch_frame(const game::TouchFrame& frame) {
         game_input_.apply_pointer_motion(frame.motion_x, frame.motion_y);
     }
 
-    // A pinch's zoom, a step a frame: in when it opens, out when it closes.
-    if (frame.zoom > 1.02F || frame.zoom < 0.98F) {
-        const auto zoom = frame.zoom > 1.0F ? controls::TouchButton::ZOOM_IN : controls::TouchButton::ZOOM_OUT;
-        game_input_.apply(controls::TouchButtonEvent{.button = zoom, .down = true});
-        game_input_.apply(controls::TouchButtonEvent{.button = zoom, .down = false});
+    // A pinch's zoom is held, not pulsed: the match reads a held zoom
+    // control a notch at the press and on while held, and a press and
+    // release inside one frame is read by no step.
+    if (frame.zoom_held != zoom_held_) {
+        if (zoom_held_) {
+            game_input_.apply(controls::TouchButtonEvent{.button = *zoom_held_, .down = false});
+        }
+
+        if (frame.zoom_held) {
+            game_input_.apply(controls::TouchButtonEvent{.button = *frame.zoom_held, .down = true});
+        }
+
+        zoom_held_ = frame.zoom_held;
     }
 }
 
@@ -3345,7 +3414,7 @@ bool RunningApp::panel_open() const {
 
 void RunningApp::release_touch() {
     const std::vector<controls::TouchButtonEvent> releases = touch_input_.reset();
-    if (!releases.empty() || pan_held_) {
+    if (!releases.empty() || pan_held_ || zoom_held_) {
         apply_touch_frame(game::TouchFrame{.buttons = releases});
     }
 }

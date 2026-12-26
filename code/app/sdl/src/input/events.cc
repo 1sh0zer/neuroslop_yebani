@@ -5,6 +5,8 @@
 
 #include <wh/sdl/input/gamepads.hh>
 
+#include <spdlog/spdlog.h>
+
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_keyboard.h>
@@ -91,9 +93,23 @@ MouseWheel mouse_wheel(const SDL_MouseWheelEvent& turned) {
 }
 
 // The window's size in pixels, for turning a finger's normalized place into
-// the pixels the mouse events carry.
+// the pixels the mouse events carry. A finger whose window SDL doesn't
+// name is taken over the game's own window, which there is one of; the
+// bare fallback is only for there being no window at all.
 std::pair<int, int> window_pixels(SDL_WindowID id) {
-    SDL_Window* const window = SDL_GetWindowFromID(id);
+    SDL_Window* window = SDL_GetWindowFromID(id);
+    if (window == nullptr) {
+        int count = 0;
+        if (SDL_Window** const windows = SDL_GetWindows(&count); windows != nullptr && count > 0) {
+            window = windows[0];
+            static const bool warned = [] {
+                spdlog::warn("a finger named no window: its place is taken over the first");
+                return true;
+            }();
+            static_cast<void>(warned);
+        }
+    }
+
     int width = 0;
     int height = 0;
     if (window != nullptr && SDL_GetWindowSizeInPixels(window, &width, &height) && width > 0 && height > 0) {

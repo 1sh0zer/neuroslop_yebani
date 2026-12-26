@@ -148,7 +148,8 @@ TEST_CASE("dragging two fingers together pans by their centre's motion", "[game]
     down(input, 2, 300, 300, 10);
     const auto dragged = moved(input, 1, 280, 340, 20);
     REQUIRE(dragged.has_value());
-    CHECK(close(dragged->zoom, 1.0F));
+    // The diagonal move also closes the pair's distance, past its base.
+    CHECK(dragged->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_OUT});
     CHECK(close(dragged->motion_x, 40.0F));
     CHECK(close(dragged->motion_y, 20.0F));
     CHECK(dragged->pan);
@@ -172,18 +173,26 @@ TEST_CASE("a press that moved and stopped still does not fire", "[game]") {
     CHECK_FALSE(input.button_held(TouchButton::FIRE));
 }
 
-TEST_CASE("spreading two fingers zooms in by how far they spread", "[game]") {
+TEST_CASE("spreading two fingers holds zoom in, closing them back holds zoom out", "[game]") {
     TouchInput input = input_with_buttons();
     down(input, 1, 200, 300, 0);
     down(input, 2, 300, 300, 10);
     const auto parted = moved(input, 2, 400, 300, 20);
     REQUIRE(parted.has_value());
-    CHECK(close(parted->zoom, 1.0F));
+    CHECK(parted->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_IN});
 
     const auto spread = moved(input, 2, 500, 300, 30);
     REQUIRE(spread.has_value());
-    CHECK(close(spread->zoom, 1.5F));
+    CHECK(spread->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_IN});
     CHECK_FALSE(has(spread, TouchButton::FIRE, true));
+
+    const auto closed = moved(input, 2, 250, 300, 40);
+    REQUIRE(closed.has_value());
+    CHECK(closed->zoom_held == std::optional<TouchButton>{TouchButton::ZOOM_OUT});
+
+    const auto lifted = up(input, 2, 250, 300, 50);
+    REQUIRE(lifted.has_value());
+    CHECK_FALSE(lifted->zoom_held.has_value());
 }
 
 TEST_CASE("a two-finger tap centres the camera, and neither finger fires after it", "[game]") {

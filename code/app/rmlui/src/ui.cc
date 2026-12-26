@@ -862,4 +862,9 @@ void UI::set_scale(std::optional<float> pixels_a_dp) {
 
 float UI::scale() const { return state_->context->GetDensityIndependentPixelRatio(); }
 
+sdl::PixelSize UI::dimensions() const {
+    const Rml::Vector2i size = state_->context->GetDimensions();
+    return {.width = size.x, .height = size.y};
+}
+
 }  // namespace wh::rmlui

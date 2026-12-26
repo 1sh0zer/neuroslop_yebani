@@ -11,6 +11,7 @@
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_properties.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <tuple>
 
@@ -159,7 +160,15 @@ SafeArea safe_area(const Window& window) {
     const float pixels = SDL_GetWindowPixelDensity(window.get());
     const float density = pixels > 0.0F ? pixels : 1.0F;
     const auto scaled = [density](int side) { return static_cast<int>(static_cast<float>(side) * density); };
-    return {.x = scaled(area.x), .y = scaled(area.y), .width = scaled(area.w), .height = scaled(area.h)};
+
+    // Held inside the window whatever SDL answered: an area past the
+    // edge would carry the touch clusters off the screen.
+    const auto size = window_pixel_size(window.get()).value_or(PixelSize{});
+    const int x = std::clamp(scaled(area.x), 0, size.width);
+    const int y = std::clamp(scaled(area.y), 0, size.height);
+    const int width = std::clamp(scaled(area.w), 0, size.width - x);
+    const int height = std::clamp(scaled(area.h), 0, size.height - y);
+    return {.x = x, .y = y, .width = width, .height = height};
 }
 
 std::optional<float> refresh_rate(const Window& window) {

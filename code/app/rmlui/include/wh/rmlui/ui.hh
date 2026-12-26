@@ -171,6 +171,9 @@ public:
     void set_scale(std::optional<float> pixels_a_dp);
     // The pixels the pages' dp unit takes now.
     [[nodiscard]] float scale() const;
+    // The size the pages are laid out at, the last update's: the units the
+    // events that meet them must be in.
+    [[nodiscard]] sdl::PixelSize dimensions() const;
 
 private:
     struct State;

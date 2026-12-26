@@ -25,14 +25,16 @@ namespace wh::game {
 
 // A finger frame's business: buttons to press or release (in order), the
 // pointer's motion to add (a drag's, scaled by the sensitivity), whether
-// that motion drags the camera rather than aims, and the pinch's zoom
-// factor for the frame (past 1 in, under 1 out; 1 where no pinch moved).
+// that motion drags the camera rather than aims, and the zoom button the
+// pinch holds down this frame (ZOOM_IN spreading, ZOOM_OUT closing,
+// neither where no pinch is parting: held, not pulsed, since a press and
+// release inside one frame is read by no step).
 struct TouchFrame {
     std::vector<controls::TouchButtonEvent> buttons;
     float motion_x = 0.0F;
     float motion_y = 0.0F;
     bool pan = false;
-    float zoom = 1.0F;
+    std::optional<controls::TouchButton> zoom_held;
 };
 
 // Reads finger events against the layout and yields what the match does

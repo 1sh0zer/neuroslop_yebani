@@ -136,7 +136,6 @@ void TouchInput::finger_down(const sdl::FingerDown& down, TouchFrame& frame) {
 void TouchInput::finger_moved(const sdl::FingerMoved& moved, TouchFrame& frame) {
     if (pair_ && (pair_->first_id == moved.finger_id || pair_->second_id == moved.finger_id)) {
         Pair& pair = *pair_;
-        const float before = distance(pair.first_x, pair.first_y, pair.second_x, pair.second_y);
         const float centre_before_x = (pair.first_x + pair.second_x) / 2.0F;
         const float centre_before_y = (pair.first_y + pair.second_y) / 2.0F;
         if (pair.first_id == moved.finger_id) {
@@ -161,12 +160,18 @@ void TouchInput::finger_moved(const sdl::FingerMoved& moved, TouchFrame& frame) 
         }
 
         const float now = distance(pair.first_x, pair.first_y, pair.second_x, pair.second_y);
-        if (!pair.pinching) {
-            if (std::abs(now - pair.base) > pinch_slop()) {
-                pair.pinching = true;
+        if (!pair.pinching && std::abs(now - pair.base) > pinch_slop()) {
+            pair.pinching = true;
+        }
+
+        if (pair.pinching) {
+            // Held (not pulsed) for as long as the fingers stay parted
+            // past where they met: spreading in, closing back out.
+            if (now > pair.base + pinch_slop()) {
+                frame.zoom_held = controls::TouchButton::ZOOM_IN;
+            } else if (now < pair.base - pinch_slop()) {
+                frame.zoom_held = controls::TouchButton::ZOOM_OUT;
             }
-        } else if (before > 0.0F) {
-            frame.zoom *= now / before;
         }
         return;
     }
