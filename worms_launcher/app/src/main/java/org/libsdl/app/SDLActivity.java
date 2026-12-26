@@ -794,7 +794,17 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         //
         boolean trapBack = SDLActivity.nativeGetHintBoolean("SDL_ANDROID_TRAP_BACK_BUTTON", false);
         if (trapBack) {
-            // Exit and let the mouse handler handle this button (if appropriate)
+            // The game's button, not the system's way out: send it to SDL
+            // as a key press, as the predictive-back callback does where
+            // the platform calls that instead (API 33+). Without this the
+            // press is simply swallowed on older systems.
+            onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+                }
+            }, 500);
             return;
         }
 

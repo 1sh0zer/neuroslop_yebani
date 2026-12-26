@@ -387,12 +387,10 @@ struct UI::State {
         return std::ranges::any_of(pages, [](const auto& shown) { return takes_focus(shown.second.layer); });
     }
 
-    // The dp unit's size for the context's size, the scale set and the
-    // display's density.
+    // The dp unit's size for the context's size and the scale set.
     void rescale() {
         const Rml::Vector2i size = context->GetDimensions();
-        context->SetDensityIndependentPixelRatio(
-            page_scale({.width = size.x, .height = size.y}, pixels_a_dp, display_density));
+        context->SetDensityIndependentPixelRatio(page_scale({.width = size.x, .height = size.y}, pixels_a_dp));
     }
 
     System system;
@@ -405,8 +403,6 @@ struct UI::State {
     bool started = false;
     Rml::Context* context = nullptr;
     std::optional<float> pixels_a_dp;
-    // The display's pixels per window point, as set_display_density gives.
-    float display_density = 1.0F;
     std::map<std::string, Page, std::less<>> pages;
     // The classes every page's body has, as set_page_class gives them.
     std::set<std::string, std::less<>> page_classes;
@@ -862,14 +858,6 @@ bool UI::text_field_focused() const {
 void UI::set_scale(std::optional<float> pixels_a_dp) {
     state_->pixels_a_dp = pixels_a_dp;
     state_->rescale();
-}
-
-void UI::set_display_density(float density) {
-    State& state = *state_;
-    if (density > 0.0F && density != state.display_density) {
-        state.display_density = density;
-        state.rescale();
-    }
 }
 
 float UI::scale() const { return state_->context->GetDensityIndependentPixelRatio(); }

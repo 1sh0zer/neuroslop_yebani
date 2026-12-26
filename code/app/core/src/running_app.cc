@@ -523,7 +523,6 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     // itself.
     rmlui::UI* interface = &**ui;
     interface->set_scale(Settings::UI::pixels_a_dp(checked.ui.scale));
-    interface->set_display_density(sdl::pixel_density(*window));
     if (const auto size = sdl::pixel_size(*window); size) {
         spdlog::info("display scale {} on a {}x{} window", sdl::pixel_density(*window), size->width, size->height);
     }
@@ -3118,10 +3117,6 @@ void RunningApp::follow_touch() {
         // its lifting finger is never heard.
         release_touch();
     }
-    // The pages follow the screen the window is on, should it move to one
-    // of another density; a no-op while it stays.
-    ui_.set_display_density(sdl::pixel_density(window_));
-
     const bool show = match != nullptr && touch_active();
     if (!show) {
         if (touch_overlay_shown_) {

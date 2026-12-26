@@ -151,9 +151,13 @@ SafeArea safe_area(const Window& window) {
         return {.x = 0, .y = 0, .width = size.width, .height = size.height};
     }
 
-    // SDL gives the area in window coordinates; the fingers and the pictures
-    // are in pixels.
-    const float density = pixel_density(window);
+    // SDL gives the area in window coordinates; the fingers and the
+    // pictures are in pixels. The ratio between the two is the window's
+    // pixel density, not the display's scale: on Android both are the
+    // display's pixels, where the scale would blow the area past the
+    // window's edge.
+    const float pixels = SDL_GetWindowPixelDensity(window.get());
+    const float density = pixels > 0.0F ? pixels : 1.0F;
     const auto scaled = [density](int side) { return static_cast<int>(static_cast<float>(side) * density); };
     return {.x = scaled(area.x), .y = scaled(area.y), .width = scaled(area.w), .height = scaled(area.h)};
 }
