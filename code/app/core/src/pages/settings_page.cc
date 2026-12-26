@@ -288,6 +288,12 @@ rmlui::PageValues settings_values(const Settings& settings) {
     rmlui::PageRows touch_rows;
     for (std::size_t index = 0; index < controls::TOUCH_BUTTON_COUNT; ++index) {
         const auto button = static_cast<controls::TouchButton>(index);
+        // No row for these: they have no button to show or hide, a pinch
+        // zooming and a double tap centring the camera instead.
+        if (button == controls::TouchButton::ZOOM_IN || button == controls::TouchButton::ZOOM_OUT ||
+            button == controls::TouchButton::CENTRE_CAMERA) {
+            continue;
+        }
         const bool shown = (touch.visible & (1U << index)) != 0;
         touch_rows.push_back({{"label", std::string(game::touch_button_label(button))},
                               {"shown", shown},

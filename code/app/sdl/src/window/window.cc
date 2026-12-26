@@ -130,7 +130,16 @@ std::expected<void, std::string> hold_mouse(const Window& window, bool held) {
 }
 
 float pixel_density(const Window& window) {
-    // SDL counts a high-density display's pixels against its window points.
+    // The display's scale: how many window pixels a point takes, the size
+    // content is expected at. SDL_GetWindowPixelDensity alone is the
+    // backbuffer's ratio to the window, which on Android (the window always
+    // the whole display) is 1 however dense the display is; the display
+    // scale carries the density there, and on a desktop both agree.
+    const float scale = SDL_GetWindowDisplayScale(window.get());
+    if (scale > 0.0F) {
+        return scale;
+    }
+
     const float density = SDL_GetWindowPixelDensity(window.get());
     return density > 0.0F ? density : 1.0F;
 }

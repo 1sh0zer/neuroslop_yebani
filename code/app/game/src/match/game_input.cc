@@ -238,6 +238,15 @@ void GameInput::apply(const sdl::MouseButtonChanged& changed) {
 
 void GameInput::apply(const sdl::MouseMoved& moved) { apply_pointer_motion(moved.dx, moved.dy); }
 
+void GameInput::apply_pointer_button(controls::PointerButton button, bool down) {
+    // The pointer's buttons are read from the mouse's (the match's pointer
+    // is bound to them), so a touch drag holds the mouse's twin down.
+    const controls::MouseButton held = button == controls::PointerButton::PRIMARY    ? controls::MouseButton::LEFT
+                                       : button == controls::PointerButton::SECONDARY ? controls::MouseButton::RIGHT
+                                                                                      : controls::MouseButton::MIDDLE;
+    send_to_devices(controls::PointerButtonEvent{.button = held, .down = down});
+}
+
 void GameInput::apply_pointer_motion(float move_x, float move_y) {
     carried_dx_ += move_x;
     carried_dy_ += move_y;

@@ -33,10 +33,12 @@ float side_points(TouchButton button, bool compact) {
     case TouchButton::PAUSE_MENU:
         return compact ? 52.0F : 48.0F;
     case TouchButton::OPEN_CHAT:
+    case TouchButton::INSTANT_REPLAY:
+    // The gesture-only three: no button shows them any more, but a size
+    // is still theirs were one asked.
     case TouchButton::ZOOM_IN:
     case TouchButton::ZOOM_OUT:
     case TouchButton::CENTRE_CAMERA:
-    case TouchButton::INSTANT_REPLAY:
         return 48.0F;
     case TouchButton::SETTING_NEXT:
     case TouchButton::SETTING_PREVIOUS:
@@ -142,35 +144,29 @@ std::vector<TouchButtonRect> touch_button_rects(const TouchLayoutConfig& config,
         place(TouchButton::JUMP, second_right - jump / 2.0F, bottom - edge - jump / 2.0F);
         place(TouchButton::PANEL, right - edge - panel / 2.0F, fire_cy - fire / 2.0F - gap - panel / 2.0F);
     } else {
-        // Everything, by its thumb. Along the top: the menu, the camera
-        // and the chat at the left, the zoom pair about the middle with
-        // the replay beside them. Along the bottom left: walking, with
-        // the aim above and below it. Along the bottom right, three
-        // columns: fire big in the corner one, its bottom with the walking
-        // row's, the fuse setting and the bounce above it; the jump, the
-        // flip and the other fuse in the next; the panel and the next
-        // worm in the third, row for row with the walking and the fuses.
+        // Everything, by its thumb. Along the top: the menu and the chat
+        // at the left, the replay about the middle. (No zoom or camera
+        // buttons: a pinch zooms and a double tap centres.) Along the
+        // bottom left: walking, with the aim above and below it. Along
+        // the bottom right, three columns: fire big in the corner one,
+        // its bottom with the walking row's, the fuse setting and the
+        // bounce above it; the jump, the flip and the other fuse in the
+        // next; the panel and the next worm in the third, row for row
+        // with the walking and the fuses.
         const float bar = side_of(TouchButton::PAUSE_MENU);
         const float bar_cy = top + edge + bar / 2.0F;
         const float menu_cx = left + edge + bar / 2.0F;
-        const float camera_cx = menu_cx + bar + gap;
-        const float chat_cx = camera_cx + bar + gap;
+        const float chat_cx = menu_cx + bar + gap;
         place(TouchButton::PAUSE_MENU, menu_cx, bar_cy);
-        place(TouchButton::CENTRE_CAMERA, camera_cx, bar_cy);
         place(TouchButton::OPEN_CHAT, chat_cx, bar_cy);
 
-        // On a narrow window the zoom pair steps right, past the chat,
-        // rather than over it.
-        float zoom_out_cx = (left + right) / 2.0F - bar / 2.0F - gap / 2.0F;
-        if (zoom_out_cx - bar / 2.0F < chat_cx + bar / 2.0F + gap) {
-            zoom_out_cx = chat_cx + bar / 2.0F + gap + bar / 2.0F;
+        // On a narrow window the replay steps right, past the chat,
+        // rather than over it, and drops to a second row rather than off
+        // the edge.
+        float replay_cx = (left + right) / 2.0F - bar / 2.0F - gap / 2.0F;
+        if (replay_cx - bar / 2.0F < chat_cx + bar / 2.0F + gap) {
+            replay_cx = chat_cx + bar / 2.0F + gap + bar / 2.0F;
         }
-        const float zoom_in_cx = zoom_out_cx + bar + gap;
-        place(TouchButton::ZOOM_OUT, zoom_out_cx, bar_cy);
-        place(TouchButton::ZOOM_IN, zoom_in_cx, bar_cy);
-        // On a narrow window the replay drops to a second row rather than
-        // over the zoom-in button beside it.
-        const float replay_cx = zoom_in_cx + bar + gap;
         const float replay_cy = replay_cx + bar / 2.0F > right - margin ? bar_cy + bar + gap : bar_cy;
         place(TouchButton::INSTANT_REPLAY, replay_cx, replay_cy);
 

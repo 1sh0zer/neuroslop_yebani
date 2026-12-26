@@ -10,8 +10,10 @@ show, on a stepper as the window's; where they lie, on a stepper as the
 scale's, from the layouts offered; how big they are and how far a drag
 aims, on steppers as the scale's, as percents; a Rearrange button, which
 brings the buttons up to drag in the next match, done with DONE; and a row
-a button, which hides or shows it. Dragging anywhere else in a match aims,
-a pinch zooms, a tap fires and a press held down charges the shot; where
+a button, which hides or shows it. Dragging anywhere else in a match
+moves the camera (holding an AIM button turns the drag to aiming),
+a pinch zooms, and a tap twice over centres the camera; the shot is the
+FIRE button's alone, held like a mouse button's; where
 a touch screen isn't there, a note says so, and the overlay stays off. The
 card on the right tells about the lit setting, which sets `about` as it
 takes the focus. The page opens with the focus on the buttons'.
@@ -24,7 +26,7 @@ takes the focus. The page opens with the focus on the buttons'.
 </div>
 <div class="window-drop beside-card" data-model="settings">
 <div class="window-face">
-<div class="window-head"><div class="window-title">Touch</div><div class="note">Buttons and aiming</div></div>
+<div class="window-head"><div class="window-title">Touch</div><div class="note">Buttons and the camera</div></div>
 <div class="well">
 <div class="setting" focus-lights="">
 <div class="setting-text">
@@ -80,7 +82,7 @@ takes the focus. The page opens with the focus on the buttons'.
 <div class="eyebrow">TOUCH</div>
 <div data-if="about == 'touch-buttons'">
 <div class="about-title">Buttons</div>
-<div class="about-text">The buttons a match is played with by finger, over the game. Off, a finger only aims, taps to fire and pinches to zoom.</div>
+<div class="about-text">The buttons a match is played with by finger, over the game. Off, a finger only moves the camera and pinches to zoom; the shot is the keyboard's or mouse's alone.</div>
 </div>
 <div data-if="about == 'touch-preset'">
 <div class="about-title">Layout</div>
@@ -91,8 +93,8 @@ takes the focus. The page opens with the focus on the buttons'.
 <div class="about-text">How big the buttons are, as a percent of their size by default.</div>
 </div>
 <div data-if="about == 'touch-sensitivity'">
-<div class="about-title">Aim sensitivity</div>
-<div class="about-text">How far a drag moves the aim, as a percent of the finger's own travel.</div>
+<div class="about-title">Drag sensitivity</div>
+<div class="about-text">How far a drag moves things — the camera, or the aim while an AIM button is held — as a percent of the finger's own travel.</div>
 </div>
 <div data-if="about == 'touch-rearrange'">
 <div class="about-title">Button places</div>
@@ -100,7 +102,7 @@ takes the focus. The page opens with the focus on the buttons'.
 </div>
 <div data-if="about == 'touch-button'">
 <div class="about-title">A button</div>
-<div class="about-text">Whether this button shows. A hidden button can still be played with everywhere else: drag to aim, tap to fire, pinch to zoom, tap twice or with two fingers to centre the camera.</div>
+<div class="about-text">Whether this button shows. A hidden button can still be played with everywhere else: drag to move the camera, hold AIM and drag to aim, pinch to zoom, tap twice or with two fingers to centre the camera.</div>
 </div>
 </div>
 <div class="page-foot">

@@ -672,7 +672,8 @@ TEST_CASE("the settings model shows the touch overlay as the Touch section reads
     CHECK(values.contains("touch_screen"));
 
     const auto& rows = std::get<wh::rmlui::PageRows>(values.at("touch_button_rows"));
-    REQUIRE(rows.size() == wh::controls::TOUCH_BUTTON_COUNT);
+    // Every button but the gesture-only three (pinch zoom, double tap).
+    REQUIRE(rows.size() == wh::controls::TOUCH_BUTTON_COUNT - 3);
     CHECK(std::get<bool>(rows.at(0).at("shown")));
     CHECK_FALSE(std::get<bool>(rows.at(1).at("shown")));
 }

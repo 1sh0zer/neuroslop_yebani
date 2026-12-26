@@ -524,6 +524,9 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     rmlui::UI* interface = &**ui;
     interface->set_scale(Settings::UI::pixels_a_dp(checked.ui.scale));
     interface->set_display_density(sdl::pixel_density(*window));
+    if (const auto size = sdl::pixel_size(*window); size) {
+        spdlog::info("display scale {} on a {}x{} window", sdl::pixel_density(*window), size->width, size->height);
+    }
 
     const auto folder = sdl::asset_folder();
     if (!folder) {
@@ -3109,6 +3112,12 @@ void RunningApp::follow_touch() {
     const bool menu_up =
         match == nullptr || match->match().escape_menu() != game::EscapeMenuShown::NONE || match->match().typing();
     ui_input_.set_touch(menu_up, metrics.density);
+    if (menu_up) {
+        // The interface has the fingers now: what a finger held for the
+        // match (a button, a camera drag) is let go, lest it stick where
+        // its lifting finger is never heard.
+        release_touch();
+    }
     // The pages follow the screen the window is on, should it move to one
     // of another density; a no-op while it stays.
     ui_.set_display_density(sdl::pixel_density(window_));
@@ -3289,6 +3298,11 @@ void RunningApp::route_touch(const sdl::Event& event) {
         taken = to_interface(*canceled);
     }
 
+    if (const auto* down = std::get_if<sdl::FingerDown>(&event)) {
+        spdlog::info("finger {} down at {:.0f}, {:.0f}: the interface {}", down->finger_id, down->x, down->y,
+                     taken ? "took it" : "left it to the match");
+    }
+
     if (taken || !std::holds_alternative<MatchScreen>(screen_)) {
         return;
     }
@@ -3308,6 +3322,15 @@ void RunningApp::apply_touch_frame(const game::TouchFrame& frame) {
         }
     }
 
+    // A drag that pans holds the pointer's primary button down while it
+    // moves, as a mouse drag does; where the weapon panel is open the
+    // motion steers its cursor instead, and the button stays up.
+    const bool pan = frame.pan && !panel_open();
+    if (pan != pan_held_) {
+        game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, pan);
+        pan_held_ = pan;
+    }
+
     if (frame.motion_x != 0.0F || frame.motion_y != 0.0F) {
         game_input_.apply_pointer_motion(frame.motion_x, frame.motion_y);
     }
@@ -3320,8 +3343,14 @@ void RunningApp::apply_touch_frame(const game::TouchFrame& frame) {
     }
 }
 
+bool RunningApp::panel_open() const {
+    const auto* match = std::get_if<MatchScreen>(&screen_);
+    return match != nullptr && match->match().panel_open();
+}
+
 void RunningApp::release_touch() {
-    if (const std::vector<controls::TouchButtonEvent> releases = touch_input_.reset(); !releases.empty()) {
+    const std::vector<controls::TouchButtonEvent> releases = touch_input_.reset();
+    if (!releases.empty() || pan_held_) {
         apply_touch_frame(game::TouchFrame{.buttons = releases});
     }
 }

@@ -55,7 +55,7 @@ public:
                                                                         SDL_GPUTextureFormat format,
                                                                         const sdl::PixelSize& size,
                                                                         const game::MatchLook& look,
-                                                                        float hud_scale);
+                                                                        float hud_scale = 1.0F);
 
     // The match's engine frames due by `now_ms`, the app's milliseconds, and
     // its zoom eased on to then; one this machine plays reads `devices`,

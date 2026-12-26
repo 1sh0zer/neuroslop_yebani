@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What a match does with a finger while the touch overlay is up: fingers
 // land on the buttons (held while held, let go on lifting), or drag
-// anywhere else to aim (the drag's motion, scaled by the sensitivity),
-// pinch to zoom, and tap twice on empty ground to centre the camera. A
+// anywhere else to move the camera (the drag's motion with `pan` set, as
+// a mouse drag with its primary button down), pinch to zoom, and tap
+// twice on empty ground to centre the camera. Holding an AIM button with
+// another finger turns the drag to aiming instead (its motion alone). A
 // tap on empty ground does nothing else: the shot is the FIRE button's
 // alone, held and let go like a mouse button's, so an aiming touch never
 // fires by accident. This sees what the interface did not take, so a
@@ -22,12 +24,14 @@
 namespace wh::game {
 
 // A finger frame's business: buttons to press or release (in order), the
-// aim motion to add to the pointer's, and the pinch's zoom factor for the
-// frame (past 1 in, under 1 out; 1 where no pinch moved).
+// pointer's motion to add (a drag's, scaled by the sensitivity), whether
+// that motion drags the camera rather than aims, and the pinch's zoom
+// factor for the frame (past 1 in, under 1 out; 1 where no pinch moved).
 struct TouchFrame {
     std::vector<controls::TouchButtonEvent> buttons;
     float motion_x = 0.0F;
     float motion_y = 0.0F;
+    bool pan = false;
     float zoom = 1.0F;
 };
 
@@ -71,8 +75,8 @@ private:
         std::optional<controls::TouchButton> button;
     };
 
-    // A finger dragging to aim: where it went down, where it is, and
-    // whether it has moved past a tap's slop. `no_tap` is set where the
+    // A finger dragging on empty ground: where it went down, where it is,
+    // and whether it has moved past a tap's slop. `no_tap` is set where the
     // finger was the second of a 2-finger tap, so letting it go does not
     // count as a tap either.
     struct Drag {
@@ -120,6 +124,9 @@ private:
     [[nodiscard]] float pinch_slop() const { return PINCH_SLOP_POINTS * density_; }
     [[nodiscard]] std::optional<controls::TouchButton> button_at(float x, float y) const;
     [[nodiscard]] std::vector<Pressed>::iterator press_of(std::int64_t finger);
+    // Whether an AIM button is held by some finger: a drag then aims,
+    // where otherwise it pans the camera.
+    [[nodiscard]] bool aiming() const;
     void press_button(TouchFrame& frame, controls::TouchButton button);
     void release_button(TouchFrame& frame, controls::TouchButton button);
     void pulse_button(TouchFrame& frame, controls::TouchButton button);

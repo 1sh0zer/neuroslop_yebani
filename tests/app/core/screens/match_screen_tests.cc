@@ -1219,8 +1219,8 @@ TEST_CASE("a match zoomed between whole doublings shows its world filtered from 
 }
 
 TEST_CASE(
-    "a match the CPU draws stays at its own size: the wheel and the right trigger zoom nothing, and it zooms out"
-    " once switched to the CPU",
+    "a match the CPU draws zooms as the GPU's does, its smaller picture spread over the screen, and keeps its"
+    " zoom across a switch of backends",
     "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
@@ -1237,10 +1237,7 @@ TEST_CASE(
         pull(screen, devices, GamepadAxis::RIGHT_TRIGGER, false);
     };
 
-    // Unshaded, the CPU's frame unzoomed is the GPU's. The camera follows
-    // the view's size, so each switch to the CPU comes before a zoomed frame
-    // is drawn: after one the camera would be another than the unzoomed
-    // screen's.
+    // Unshaded, the CPU's frame unzoomed is the GPU's unzoomed.
     MatchScreen unzoomed = must(MatchScreen::create(recorded.load(), gpu.device, FORMAT, SIZE, UNSHADED));
     const auto shown_as_unzoomed = [&](MatchScreen& screen, std::uint64_t now_ms) {
         return same(frame_at(screen, gpu, SIZE, now_ms), frame_at(unzoomed, gpu, SIZE, now_ms));
@@ -1248,27 +1245,27 @@ TEST_CASE(
     play(unzoomed, gpu, target, SIZE, 0, 0);
 
     // Set to the CPU before its screen is made: the wheel and the triggers
-    // are still the screen's.
+    // zoom it there too, its smaller picture spread over the screen.
     Match on_cpu = recorded.load();
     on_cpu.set_backend(DrawBackend::CPU);
     MatchScreen screen = must(MatchScreen::create(std::move(on_cpu), gpu.device, FORMAT, SIZE, UNSHADED));
     zoom(screen);
     play(screen, gpu, target, SIZE, 0, 0);
-    CHECK(shown_as_unzoomed(screen, FrameClock::FRAME_MS));
+    CHECK_FALSE(shown_as_unzoomed(screen, FrameClock::FRAME_MS));
 
-    // On SDL, switched back to the CPU once its zoom is on its way.
+    // Switched to the GPU and back while its zoom eases, it keeps the zoom.
     REQUIRE(screen.set_backend(gpu.device, DrawBackend::SDL));
     zoom(screen);
     Devices devices;
     screen.advance(2 * FrameClock::FRAME_MS, devices);
     REQUIRE(screen.set_backend(gpu.device, DrawBackend::CPU));
     REQUIRE(screen.match().backend() == DrawBackend::CPU);
-    CHECK(shown_as_unzoomed(screen, 2 * FrameClock::FRAME_MS));
+    CHECK_FALSE(shown_as_unzoomed(screen, 2 * FrameClock::FRAME_MS));
     zoom(screen);
-    CHECK(shown_as_unzoomed(screen, 3 * FrameClock::FRAME_MS));
-    CHECK(shown_as_unzoomed(screen, 4 * FrameClock::FRAME_MS));
+    CHECK_FALSE(shown_as_unzoomed(screen, 3 * FrameClock::FRAME_MS));
+    CHECK_FALSE(shown_as_unzoomed(screen, 4 * FrameClock::FRAME_MS));
 
-    // Back on SDL the wheel zooms it from the next frame.
+    // Back on SDL the wheel zooms it further from the next frame.
     REQUIRE(screen.set_backend(gpu.device, DrawBackend::SDL));
     CHECK(screen.apply_input(PointerWheel{.y = 4.0F}, pages.ui));
     CHECK_FALSE(shown_as_unzoomed(screen, 5 * FrameClock::FRAME_MS));

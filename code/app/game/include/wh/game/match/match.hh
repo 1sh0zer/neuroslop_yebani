@@ -268,6 +268,10 @@ public:
     // gamepad's START) takes the pointer. Offline the match waits while one
     // does; over a network it plays on.
     [[nodiscard]] EscapeMenuShown escape_menu() const;
+    // Whether the front end's own weapon panel is open, where this machine
+    // plays: while it is, a touch drag steers its cursor and must not drag
+    // the camera instead.
+    [[nodiscard]] bool panel_open() const;
     // Whether the menu's Minimise was picked since the last take: the app
     // minimises the window.
     [[nodiscard]] bool take_minimise();

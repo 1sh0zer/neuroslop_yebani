@@ -492,8 +492,11 @@ WorldFrame MatchWorld::frame(const sim::MatchState& match, const FrameTimes& tim
     input.look.frames_shown = times.ticks + times.frame_count_offset;
     input.look.time_shown = times.time;
     input.look.replay_end = times.replay_armed_frame;
-    input.look.screen_width = world_.width;
-    input.look.screen_height = world_.height;
+    // The HUD is drawn on its own picture where it has one, at the
+    // screen's points: what its pointers measure from is that picture's
+    // size, not the world's pixels.
+    input.look.screen_width = hud_apart_ ? hud_.width : world_.width;
+    input.look.screen_height = hud_apart_ ? hud_.height : world_.height;
     input.look.precise = look_.replay_info;
     last_view_height_ = hud.height;
 

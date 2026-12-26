@@ -27,9 +27,6 @@ Done, shows only while the layout is being rearranged.
 <div id="touch-setting-next" class="touch-button"><div class="touch-label">FUSE+</div></div>
 <div id="touch-setting-previous" class="touch-button"><div class="touch-label">FUSE-</div></div>
 <div id="touch-bounce" class="touch-button"><div class="touch-label">BNC</div></div>
-<div id="touch-zoom-in" class="touch-button"><div class="touch-label">ZOOM+</div></div>
-<div id="touch-zoom-out" class="touch-button"><div class="touch-label">ZOOM-</div></div>
-<div id="touch-centre-camera" class="touch-button"><div class="touch-label">CAM</div></div>
 <div id="touch-instant-replay" class="touch-button"><div class="touch-label">REPLAY</div></div>
 <div id="touch-done" class="touch-button touch-done off"><div class="touch-label">DONE</div></div>
 </body>

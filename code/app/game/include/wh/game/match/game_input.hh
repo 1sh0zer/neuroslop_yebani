@@ -2,6 +2,7 @@
 #pragma once
 
 #include <wh/controls/devices/devices.hh>
+#include <wh/controls/devices/pointer_button.hh>
 #include <wh/controls/events/control.hh>
 #include <wh/controls/events/gamepad_axis.hh>
 #include <wh/controls/events/input_event.hh>
@@ -49,6 +50,10 @@ public:
     // The pointer's motion by `dx` by `dy`, in the window's pixels, with the
     // carried fractions of the mouse's whole pixels: a touch drag aims here.
     void apply_pointer_motion(float dx, float dy);
+    // One of the pointer's buttons pressed or let go, as a mouse button's:
+    // a touch drag that pans the camera holds the primary one down while
+    // it moves, as a mouse drag does.
+    void apply_pointer_button(controls::PointerButton button, bool down);
 
     [[nodiscard]] const controls::Devices& devices() const { return devices_; }
 

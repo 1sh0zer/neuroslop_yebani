@@ -79,6 +79,11 @@ std::vector<TouchInput::Pressed>::iterator TouchInput::press_of(std::int64_t fin
     return presses_.end();
 }
 
+bool TouchInput::aiming() const {
+    return held_count_.at(static_cast<std::size_t>(controls::TouchButton::AIM_UP)) > 0 ||
+           held_count_.at(static_cast<std::size_t>(controls::TouchButton::AIM_DOWN)) > 0;
+}
+
 void TouchInput::press_button(TouchFrame& frame, controls::TouchButton button) {
     int& held = held_count_.at(static_cast<std::size_t>(button));
     if (held == 0) {
@@ -132,12 +137,27 @@ void TouchInput::finger_moved(const sdl::FingerMoved& moved, TouchFrame& frame) 
     if (pair_ && (pair_->first_id == moved.finger_id || pair_->second_id == moved.finger_id)) {
         Pair& pair = *pair_;
         const float before = distance(pair.first_x, pair.first_y, pair.second_x, pair.second_y);
+        const float centre_before_x = (pair.first_x + pair.second_x) / 2.0F;
+        const float centre_before_y = (pair.first_y + pair.second_y) / 2.0F;
         if (pair.first_id == moved.finger_id) {
             pair.first_x = moved.x;
             pair.first_y = moved.y;
         } else {
             pair.second_x = moved.x;
             pair.second_y = moved.y;
+        }
+
+        // The pair's centre moving drags the camera, as one finger does;
+        // the fingers parting or closing zooms. A pinch about a still
+        // centre pans nothing.
+        const float centre_x = (pair.first_x + pair.second_x) / 2.0F;
+        const float centre_y = (pair.first_y + pair.second_y) / 2.0F;
+        frame.motion_x += (centre_x - centre_before_x) * sensitivity_;
+        frame.motion_y += (centre_y - centre_before_y) * sensitivity_;
+        const float start_x = (pair.first_down_x + pair.second_down_x) / 2.0F;
+        const float start_y = (pair.first_down_y + pair.second_down_y) / 2.0F;
+        if (!aiming() && distance(centre_x, centre_y, start_x, start_y) > slop()) {
+            frame.pan = true;
         }
 
         const float now = distance(pair.first_x, pair.first_y, pair.second_x, pair.second_y);
@@ -157,6 +177,10 @@ void TouchInput::finger_moved(const sdl::FingerMoved& moved, TouchFrame& frame) 
         if (distance(moved.x, moved.y, drag_->down_x, drag_->down_y) > slop()) {
             drag_->moved = true;
         }
+        // A drag moves the camera, as a mouse drag with its button down
+        // does, once it is plainly a drag and not a press; an AIM button
+        // held by another finger turns it to aiming instead.
+        frame.pan = drag_->moved && !aiming();
         drag_->last_x = moved.x;
         drag_->last_y = moved.y;
         return;

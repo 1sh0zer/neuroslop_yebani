@@ -26,7 +26,8 @@ TouchInput input_with_buttons() {
     TouchInput input;
     input.set_layout(
         {TouchButtonRect{.button = TouchButton::FIRE, .x = 900, .y = 600, .width = 100, .height = 100},
-         TouchButtonRect{.button = TouchButton::JUMP, .x = 700, .y = 600, .width = 80, .height = 80}},
+         TouchButtonRect{.button = TouchButton::JUMP, .x = 700, .y = 600, .width = 80, .height = 80},
+         TouchButtonRect{.button = TouchButton::AIM_UP, .x = 100, .y = 600, .width = 80, .height = 80}},
         1.0F);
     return input;
 }
@@ -108,19 +109,52 @@ TEST_CASE("a second tap soon after the first centres the camera instead of firin
     CHECK_FALSE(has(second, TouchButton::FIRE, true));
 }
 
-TEST_CASE("a drag aims by its motion, scaled, and letting go does not fire", "[game]") {
+TEST_CASE("a drag pans the camera by its motion, and letting go does not fire", "[game]") {
     TouchInput input = input_with_buttons();
     down(input, 1, 100, 100, 0);
-    const auto aimed = moved(input, 1, 180, 140, 50);
-    REQUIRE(aimed.has_value());
-    CHECK(close(aimed->motion_x, 80.0F));
-    CHECK(close(aimed->motion_y, 40.0F));
+    const auto dragged = moved(input, 1, 180, 140, 50);
+    REQUIRE(dragged.has_value());
+    CHECK(close(dragged->motion_x, 80.0F));
+    CHECK(close(dragged->motion_y, 40.0F));
+    CHECK(dragged->pan);
 
     const auto lifted = up(input, 1, 180, 140, 100);
     CHECK_FALSE(has(lifted, TouchButton::FIRE, true));
+    REQUIRE(lifted.has_value());
+    CHECK_FALSE(lifted->pan);
 }
 
-TEST_CASE("the aim's sensitivity scales a drag", "[game]") {
+TEST_CASE("a drag while an AIM button is held aims instead of panning", "[game]") {
+    TouchInput input = input_with_buttons();
+    down(input, 2, 140, 640, 0);
+    REQUIRE(input.button_held(TouchButton::AIM_UP));
+
+    down(input, 1, 300, 300, 10);
+    const auto dragged = moved(input, 1, 380, 340, 50);
+    REQUIRE(dragged.has_value());
+    CHECK(close(dragged->motion_x, 80.0F));
+    CHECK(close(dragged->motion_y, 40.0F));
+    CHECK_FALSE(dragged->pan);
+
+    up(input, 2, 140, 640, 80);
+    const auto after = moved(input, 1, 460, 380, 100);
+    REQUIRE(after.has_value());
+    CHECK(after->pan);
+}
+
+TEST_CASE("dragging two fingers together pans by their centre's motion", "[game]") {
+    TouchInput input = input_with_buttons();
+    down(input, 1, 200, 300, 0);
+    down(input, 2, 300, 300, 10);
+    const auto dragged = moved(input, 1, 280, 340, 20);
+    REQUIRE(dragged.has_value());
+    CHECK(close(dragged->zoom, 1.0F));
+    CHECK(close(dragged->motion_x, 40.0F));
+    CHECK(close(dragged->motion_y, 20.0F));
+    CHECK(dragged->pan);
+}
+
+TEST_CASE("the sensitivity scales a drag", "[game]") {
     TouchInput input = input_with_buttons();
     input.set_aim_sensitivity(2.0F);
     down(input, 1, 100, 100, 0);

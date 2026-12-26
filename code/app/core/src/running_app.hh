@@ -473,6 +473,9 @@ private:
     // Whether the overlay shows: a touch screen is there, and the settings
     // have it on with buttons to show.
     [[nodiscard]] bool touch_active() const;
+    // Whether the match's own weapon panel is open, where one is shown:
+    // a touch drag then steers its cursor and does not pan the camera.
+    [[nodiscard]] bool panel_open() const;
     // The overlay shown over a match and laid out where the buttons lie,
     // the interface told whose fingers they are, and a rearrangement asked
     // for taken up; once a frame, from follow_screen.
@@ -647,6 +650,9 @@ private:
     game::TouchInput touch_input_;
     bool touch_capable_ = false;
     bool touch_overlay_shown_ = false;
+    // A touch drag is panning the camera with the pointer's primary
+    // button held, as a mouse drag holds it.
+    bool pan_held_ = false;
     std::vector<game::TouchButtonRect> touch_rects_;
     std::optional<game::TouchButtonRect> touch_done_rect_;
     bool touch_edit_pending_ = false;

@@ -32,11 +32,18 @@ bool close(float a, float b) { return std::abs(a - b) < 1.0F; }
 
 }  // namespace
 
-TEST_CASE("the full layout shows every button, by its thumb", "[game]") {
+TEST_CASE("the full layout shows every button but the camera's, by its thumb", "[game]") {
     const auto rects = touch_button_rects({}, window_metrics());
-    REQUIRE(rects.size() == wh::controls::TOUCH_BUTTON_COUNT);
+    // No ZOOM or CAMERA button: a pinch zooms, a double tap centres.
+    REQUIRE(rects.size() == wh::controls::TOUCH_BUTTON_COUNT - 3);
     for (std::size_t index = 0; index < wh::controls::TOUCH_BUTTON_COUNT; ++index) {
         const auto focused = static_cast<TouchButton>(index);
+        if (focused == TouchButton::ZOOM_IN || focused == TouchButton::ZOOM_OUT ||
+            focused == TouchButton::CENTRE_CAMERA) {
+            CHECK(rect_of(rects, focused) == nullptr);
+            continue;
+        }
+
         REQUIRE(rect_of(rects, focused) != nullptr);
         CHECK(rect_of(rects, focused)->button == focused);
     }
@@ -93,7 +100,7 @@ TEST_CASE("a hidden button is left out, and a dragged one sits where it was drag
     config.visible &= ~(1U << static_cast<std::size_t>(TouchButton::JUMP));
     config.custom.at(static_cast<std::size_t>(TouchButton::FIRE)) = std::pair{0.5F, 0.5F};
     const auto rects = touch_button_rects(config, window_metrics());
-    CHECK(rects.size() == wh::controls::TOUCH_BUTTON_COUNT - 1);
+    CHECK(rects.size() == wh::controls::TOUCH_BUTTON_COUNT - 4);
     CHECK(rect_of(rects, TouchButton::JUMP) == nullptr);
 
     const auto* fire = rect_of(rects, TouchButton::FIRE);

@@ -108,7 +108,8 @@ std::expected<MatchScreen, std::string> MatchScreen::create(game::Match&& match,
     }
 
     // No device, in software rendering: there is no canvas to copy the
-    // screen with, and the CPU backend never zooms.
+    // screen with, so a zoomed match is drawn stretched over the screen
+    // instead (draw_zoomed), without the canvas's smoothing.
     std::optional<gpu::ZoomCanvas> canvas;
     if (device.get()) {
         auto made = gpu::ZoomCanvas::create(device, format);
@@ -224,7 +225,9 @@ bool MatchScreen::set_backend(const sdl::GpuDevice& device, game::DrawBackend ba
     return true;
 }
 
-bool MatchScreen::zooms() const { return match_.backend() == game::DrawBackend::SDL; }
+// Both backends zoom: the GPU through its canvas, the CPU by drawing its
+// smaller picture stretched over the screen.
+bool MatchScreen::zooms() const { return true; }
 
 std::expected<void, std::string> MatchScreen::draw(const sdl::GpuDevice& device, const sdl::CommandBuffer& commands,
                                                    const sdl::SwapchainTexture& screen) {
@@ -285,14 +288,18 @@ std::expected<void, std::string> MatchScreen::draw_zoomed(const sdl::CommandBuff
     // of the canvas.
     const renderer::ClipRect placed{
         .left = 0, .top = 0, .right = view.picture.width * view.times, .bottom = view.picture.height * view.times};
-    auto canvas = canvas_ ? canvas_->canvas(commands.get(), gpu::zoom_canvas_size(screen_, MatchZoom::MOST_SCALE))
-                          : std::expected<sdl::SwapchainTexture, std::string>(
-                                std::unexpected("software rendering has no zoom canvas"));
-    if (!canvas) {
-        if (!std::exchange(canvas_refused_, true)) {
-            spdlog::warn("the match is shown zoomed without its smoothing: {}", canvas.error());
+    // The canvas is the GPU's alone: in software rendering (or a canvas
+    // that failed) the smaller picture is spread over the screen as it is.
+    std::optional<sdl::SwapchainTexture> canvas;
+    if (canvas_ && !commands.is_software()) {
+        if (auto made = canvas_->canvas(commands.get(), gpu::zoom_canvas_size(screen_, MatchZoom::MOST_SCALE)); made) {
+            canvas = *made;
+        } else if (!std::exchange(canvas_refused_, true)) {
+            spdlog::warn("the match is shown zoomed without its smoothing: {}", made.error());
         }
+    }
 
+    if (!canvas) {
         const renderer::ClipRect all{.left = 0, .top = 0, .right = screen_.width, .bottom = screen_.height};
         return picture_.draw(commands, screen, all, frame.drawn, frame.palette, effects);
     }
