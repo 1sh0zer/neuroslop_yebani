@@ -59,7 +59,9 @@ BindingSet default_bindings() {
     add({Action::MOVE_VIEW}, {Control::axis(GamepadAxis::RIGHT_X, true)});
     // The touch overlay's buttons, as the gamepad's face buttons are: the
     // cluster by each thumb does what its gamepad twin does, FIRE picks from
-    // the front end's panel too, and PANEL opens it like the right button.
+    // the front end's panel too, and PANEL opens it like the right button
+    // (tap to open, tap again to close). Not PANEL_CLOSE on the same button:
+    // the panel would shut the frame it opens on.
     add({Action::FIRE, Action::SKIP_REPLAY, Action::PANEL_PICK}, {TouchButton::FIRE});
     add({Action::JUMP, Action::MENU_BACK}, {TouchButton::JUMP});
     add({Action::BACKFLIP}, {TouchButton::BACKFLIP});
@@ -70,7 +72,7 @@ BindingSet default_bindings() {
     add({Action::AIM_UP, Action::AIM_HOLD, Action::PANEL_UP}, {TouchButton::AIM_UP});
     add({Action::AIM_DOWN, Action::AIM_HOLD, Action::PANEL_DOWN}, {TouchButton::AIM_DOWN});
     add({Action::NEXT_WORM}, {TouchButton::NEXT_WORM});
-    add({Action::POINTER_SECONDARY, Action::PANEL_CLOSE}, {TouchButton::PANEL});
+    add({Action::POINTER_SECONDARY}, {TouchButton::PANEL});
     add({Action::PAUSE_MENU}, {TouchButton::PAUSE_MENU});
     add({Action::OPEN_CHAT}, {TouchButton::OPEN_CHAT});
     add({Action::WEAPON_SETTING_NEXT}, {TouchButton::SETTING_NEXT});

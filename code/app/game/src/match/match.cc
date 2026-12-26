@@ -1252,6 +1252,13 @@ void Match::resize(const PictureSizes& sizes) {
         playing_->sizes = sizes;
     }
 
+    // The panel's cursor follows the pointer at the HUD's scale.
+    if (playing_->keys && sizes.hud && sizes.world.height > 0) {
+        const auto scale =
+            static_cast<std::int32_t>((static_cast<std::int64_t>(sizes.hud->height) << 16) / sizes.world.height);
+        playing_->keys->input.set_panel_scale(scale);
+    }
+
     // The typed line follows the HUD's width.
     if (playing_->chat_host) {
         playing_->chat_host->refit(sizes.hud.value_or(sizes.world).width);

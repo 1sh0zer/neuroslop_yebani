@@ -131,6 +131,11 @@ public:
     // counts); the front end's, before the match starts.
     void set_panel_line_height(std::int32_t height) { line_height_ = height; }
 
+    // The panel's pixels against the pointer's, 16.16 (the HUD picture's
+    // height over the world's; 1 where the front end draws the HUD at the
+    // world's size): the pointer's motion moves the panel's cursor by it.
+    void set_panel_scale(std::int32_t scale) { panel_scale_ = scale > 0 ? scale : 65536; }
+
     // The front end draws the weapon panel itself (its own HUD): while the
     // panel is open the PANEL actions move its lit cell, pick and close it,
     // taking their controls from the actions under them (the arrows no
@@ -279,6 +284,7 @@ private:
     bool own_panel_ = false;
     bool mouse_bound_ = false;
     std::int32_t line_height_ = 0;
+    std::int32_t panel_scale_ = 65536;
     std::vector<PanelCue> cues_;
     bool panel_chose_ = false;
     std::vector<LocalAction> actions_;

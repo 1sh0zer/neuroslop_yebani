@@ -25,6 +25,13 @@ constexpr PointerButtons BOTH_CLICKS = PointerButtons::from_bits(3);
 constexpr PointerButtons SECOND_CLICK = PointerButtons::from_bits(2);
 constexpr PointerButtons FIRST_CLICK = PointerButtons::from_bits(1);
 
+// The pointer's motion in the panel's pixels, at the HUD's scale: where
+// the front end draws the HUD smaller than the world (a phone's points),
+// the cursor still follows the pointer pixel for pixel.
+std::int32_t scaled_motion(std::int32_t motion, std::int32_t scale) {
+    return static_cast<std::int32_t>((static_cast<std::int64_t>(motion) * scale) >> 16);
+}
+
 // The keys that close the panel (WA.exe's actions 4, 2, 6, 7, 8, 9, 5 and 1,
 // held).
 constexpr std::array CANCELLING{Action::JUMP,   Action::FIRE,     Action::WALK_LEFT, Action::WALK_RIGHT,
@@ -179,7 +186,8 @@ std::optional<sim::Weapon> process_panel(ProduceContext& context, PanelSource& s
         return std::nullopt;
     }
 
-    panel.push_motion(to_fixed(reading.motion.dx), to_fixed(reading.motion.dy));
+    panel.push_motion(to_fixed(scaled_motion(reading.motion.dx, context.panel_scale)),
+                      to_fixed(scaled_motion(reading.motion.dy, context.panel_scale)));
     panel.apply_motion();
     context.pointer.consume(context.devices, FIRST_CLICK);
     bool picked = reading.buttons.has(PointerButton::PRIMARY);
@@ -266,7 +274,8 @@ void team_cursor_frame(ProduceContext& context, const sim::Team& team, TeamInput
     if (panel.team() == team.block.team && panel.open() && panel.matches_own_alliance(context.match)) {
         const PointerReading reading = context.pointer.read(context.devices);
         Pointer::commit(context.devices);
-        panel.push_motion(to_fixed(reading.motion.dx), to_fixed(reading.motion.dy));
+        panel.push_motion(to_fixed(scaled_motion(reading.motion.dx, context.panel_scale)),
+                          to_fixed(scaled_motion(reading.motion.dy, context.panel_scale)));
     }
 
     move_cursor_frame(context, team, input, step_state);

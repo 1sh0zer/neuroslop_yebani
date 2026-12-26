@@ -37,6 +37,10 @@ public:
     // recorded into `commands`.
     [[nodiscard]] sdl::SwapchainTexture match_picture() const { return match_.screen(); }
 
+    // The size the pictures were made for, in pixels: where the window is
+    // another size now, they are not drawn through.
+    [[nodiscard]] sdl::PixelSize size() const { return {.width = match_.width(), .height = match_.height()}; }
+
     void finish_match_picture(SDL_GPUCommandBuffer* commands) const { match_.finish(commands); }
 
     // The menu's picture, as a screen the menu's passes draw on before each

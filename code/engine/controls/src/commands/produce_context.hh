@@ -46,6 +46,11 @@ struct ProduceContext {
     std::vector<sim::PlacementProbe>& probes;
     // The front end draws the panel itself (MatchInput::set_own_panel).
     bool own_panel = false;
+    // The panel's pixels against the pointer's, 16.16: the HUD picture's
+    // height over the world's, 1 where they match. The pointer's motion
+    // moves the panel's cursor by it, so a scaled HUD still follows the
+    // pointer pixel for pixel.
+    std::int32_t panel_scale = 65536;
 
     // The four ways a control is asked about (query.hh).
     [[nodiscard]] bool held(Action action) { return reader.held(devices, action); }

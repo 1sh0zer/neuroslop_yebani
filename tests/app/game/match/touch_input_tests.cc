@@ -83,23 +83,23 @@ TEST_CASE("a finger sliding between buttons lets one go and presses the other", 
     CHECK(has(up(input, 1, 950, 650, 150), TouchButton::FIRE, false));
 }
 
-TEST_CASE("a tap fires, and the shot is let go a moment after the finger lifts", "[game]") {
+TEST_CASE("a tap on empty ground does nothing, however long the press", "[game]") {
     TouchInput input = input_with_buttons();
     down(input, 1, 100, 100, 0);
     const auto tapped = up(input, 1, 100, 100, 100);
-    CHECK(has(tapped, TouchButton::FIRE, true));
-    CHECK_FALSE(input.poll(150).has_value());
+    CHECK_FALSE(has(tapped, TouchButton::FIRE, true));
+    CHECK_FALSE(input.button_held(TouchButton::FIRE));
 
-    const auto released = input.poll(190);
-    REQUIRE(released.has_value());
-    CHECK(has(released, TouchButton::FIRE, false));
+    down(input, 1, 100, 100, 1000);
+    const auto held = up(input, 1, 100, 100, 3000);
+    CHECK_FALSE(has(held, TouchButton::FIRE, true));
+    CHECK_FALSE(input.button_held(TouchButton::FIRE));
 }
 
 TEST_CASE("a second tap soon after the first centres the camera instead of firing", "[game]") {
     TouchInput input = input_with_buttons();
     down(input, 1, 100, 100, 0);
     up(input, 1, 100, 100, 100);
-    static_cast<void>(input.poll(190));
 
     down(input, 1, 100, 100, 220);
     const auto second = up(input, 1, 100, 100, 300);
@@ -129,26 +129,13 @@ TEST_CASE("the aim's sensitivity scales a drag", "[game]") {
     CHECK(close(aimed->motion_x, 20.0F));
 }
 
-TEST_CASE("a press held still charges the shot, and lifting lets it go", "[game]") {
-    TouchInput input = input_with_buttons();
-    down(input, 1, 100, 100, 0);
-    CHECK_FALSE(input.poll(300).has_value());
-
-    const auto charging = input.poll(350);
-    REQUIRE(charging.has_value());
-    CHECK(has(charging, TouchButton::FIRE, true));
-    CHECK(input.charging());
-
-    CHECK(has(up(input, 1, 100, 100, 600), TouchButton::FIRE, false));
-    CHECK_FALSE(input.charging());
-}
-
-TEST_CASE("a press that moved does not charge", "[game]") {
+TEST_CASE("a press that moved and stopped still does not fire", "[game]") {
     TouchInput input = input_with_buttons();
     down(input, 1, 100, 100, 0);
     moved(input, 1, 300, 100, 100);
-    CHECK_FALSE(input.poll(1000).has_value());
-    CHECK_FALSE(input.charging());
+    const auto lifted = up(input, 1, 300, 100, 1000);
+    CHECK_FALSE(has(lifted, TouchButton::FIRE, true));
+    CHECK_FALSE(input.button_held(TouchButton::FIRE));
 }
 
 TEST_CASE("spreading two fingers zooms in by how far they spread", "[game]") {

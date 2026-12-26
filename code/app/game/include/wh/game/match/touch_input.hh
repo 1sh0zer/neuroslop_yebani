@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What a match does with a finger while the touch overlay is up: fingers
-// land on the buttons, or drag anywhere else to aim (the drag's motion,
-// scaled by the sensitivity), pinch to zoom, tap to fire, and a 2-finger
-// tap to centre the camera. A press kept down charges the shot. This sees
-// what the interface did not take, so a finger cannot both press a menu
-// and fire.
+// land on the buttons (held while held, let go on lifting), or drag
+// anywhere else to aim (the drag's motion, scaled by the sensitivity),
+// pinch to zoom, and tap twice on empty ground to centre the camera. A
+// tap on empty ground does nothing else: the shot is the FIRE button's
+// alone, held and let go like a mouse button's, so an aiming touch never
+// fires by accident. This sees what the interface did not take, so a
+// finger cannot both press a menu and play.
 #pragma once
 
 #include <wh/controls/events/touch_button.hh>
@@ -41,16 +43,6 @@ public:
     // the button it pressed, so nothing stays held down.
     [[nodiscard]] std::optional<TouchFrame> apply(const sdl::Event* event, std::uint64_t now_ms);
 
-    // The frame's timed business the events alone can't give: a press held
-    // still becomes a charge, a tap's shot is let go a moment later, a
-    // charge kept too long is let go. Call once a frame; none where nothing
-    // came due.
-    [[nodiscard]] std::optional<TouchFrame> poll(std::uint64_t now_ms);
-
-    // When poll next has something due, in the app's milliseconds; none
-    // where nothing is pending.
-    [[nodiscard]] std::optional<std::uint64_t> timeout_ms() const;
-
     // The frame's button areas, as the front end would draw them; this is
     // where TouchInput looks for a finger. `density` is how many window
     // pixels a point takes, for the distances below.
@@ -67,7 +59,6 @@ public:
     [[nodiscard]] std::vector<controls::TouchButtonEvent> reset();
 
     [[nodiscard]] bool in_drag() const { return drag_.has_value(); }
-    [[nodiscard]] bool charging() const { return charge_finger_.has_value(); }
     [[nodiscard]] bool button_held(controls::TouchButton button) const {
         return held_count_.at(static_cast<std::size_t>(button)) > 0;
     }
@@ -83,7 +74,7 @@ private:
     // A finger dragging to aim: where it went down, where it is, and
     // whether it has moved past a tap's slop. `no_tap` is set where the
     // finger was the second of a 2-finger tap, so letting it go does not
-    // fire as well.
+    // count as a tap either.
     struct Drag {
         std::int64_t finger = 0;
         float last_x = 0.0F;
@@ -113,17 +104,12 @@ private:
         bool pinching = false;
     };
 
-    // A press kept down this long starts charging the shot.
-    static constexpr std::uint64_t HOLD_MS = 350;
-    // A tap must be let go within this to fire.
+    // A tap must be let go within this to count as one (for the double tap
+    // below); a press kept down longer is nothing but a held aim.
     static constexpr std::uint64_t TAP_MS = 300;
-    // A second tap within this of a first, near its place, centres instead.
+    // A second tap within this of a first, near its place, centres the
+    // camera.
     static constexpr std::uint64_t DOUBLE_TAP_MS = 450;
-    // A tap's shot is let go this long after the finger lifts, so it
-    // charges a little instead of none.
-    static constexpr std::uint64_t TAP_FIRE_MS = 90;
-    // A charge kept this long is let go, as the held mouse button is.
-    static constexpr std::uint64_t CHARGE_MAX_MS = 2500;
     // How far a finger may wander in points and still count as a press.
     static constexpr float PRESS_SLOP_POINTS = 16.0F;
     // How far the pinch must part from where it started, in points, before
@@ -144,7 +130,6 @@ private:
     void start_pair(const Drag& drag, const sdl::FingerDown& down);
     void end_pair(std::int64_t lifted, std::uint64_t now_ms, TouchFrame& frame);
     void drag_lifted(const Drag& drag, std::uint64_t now_ms, TouchFrame& frame);
-    void become_charge(TouchFrame& frame);
 
     std::vector<TouchButtonRect> rects_;
     float density_ = 1.0F;
@@ -152,9 +137,6 @@ private:
     std::vector<Pressed> presses_;
     std::optional<Drag> drag_;
     std::optional<Pair> pair_;
-    std::optional<std::int64_t> charge_finger_;
-    std::uint64_t charge_start_ms_ = 0;
-    std::optional<std::uint64_t> fire_release_ms_;
     std::array<int, controls::TOUCH_BUTTON_COUNT> held_count_{};
     std::uint64_t last_tap_ms_ = 0;
     float last_tap_x_ = 0.0F;

@@ -91,7 +91,8 @@ ProduceContext MatchInput::context(const sim::MatchState& match, Devices& device
                           .panel_chose = panel_chose_,
                           .actions = actions_,
                           .probes = probes_,
-                          .own_panel = own_panel_};
+                          .own_panel = own_panel_,
+                          .panel_scale = panel_scale_};
 }
 
 void MatchInput::set_mouse_bound(bool bound) {

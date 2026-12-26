@@ -35,56 +35,6 @@ std::optional<TouchFrame> TouchInput::apply(const sdl::Event* event, std::uint64
     return frame;
 }
 
-std::optional<TouchFrame> TouchInput::poll(std::uint64_t now_ms) {
-    TouchFrame frame;
-    bool any = false;
-
-    if (drag_ && !drag_->moved && !drag_->no_tap && now_ms >= drag_->down_ms &&
-        now_ms - drag_->down_ms >= HOLD_MS) {
-        become_charge(frame);
-        any = true;
-    }
-
-    if (fire_release_ms_ && now_ms >= *fire_release_ms_) {
-        fire_release_ms_.reset();
-        release_button(frame, controls::TouchButton::FIRE);
-        any = true;
-    }
-
-    if (charge_finger_ && now_ms >= charge_start_ms_ && now_ms - charge_start_ms_ >= CHARGE_MAX_MS) {
-        charge_finger_.reset();
-        release_button(frame, controls::TouchButton::FIRE);
-        any = true;
-    }
-
-    if (!any) {
-        return std::nullopt;
-    }
-
-    return frame;
-}
-
-std::optional<std::uint64_t> TouchInput::timeout_ms() const {
-    std::optional<std::uint64_t> due;
-    const auto consider = [&due](std::uint64_t at) {
-        if (!due || at < *due) {
-            due = at;
-        }
-    };
-
-    if (drag_ && !drag_->moved && !drag_->no_tap) {
-        consider(drag_->down_ms + HOLD_MS);
-    }
-    if (fire_release_ms_) {
-        consider(*fire_release_ms_);
-    }
-    if (charge_finger_) {
-        consider(charge_start_ms_ + CHARGE_MAX_MS);
-    }
-
-    return due;
-}
-
 std::vector<controls::TouchButtonEvent> TouchInput::reset() {
     std::vector<controls::TouchButtonEvent> releases;
     for (std::size_t index = 0; index < controls::TOUCH_BUTTON_COUNT; ++index) {
@@ -97,8 +47,6 @@ std::vector<controls::TouchButtonEvent> TouchInput::reset() {
     presses_.clear();
     drag_.reset();
     pair_.reset();
-    charge_finger_.reset();
-    fire_release_ms_.reset();
     has_last_tap_ = false;
     return releases;
 }
@@ -156,8 +104,7 @@ void TouchInput::pulse_button(TouchFrame& frame, controls::TouchButton button) {
 }
 
 void TouchInput::finger_down(const sdl::FingerDown& down, TouchFrame& frame) {
-    if (pair_ || (charge_finger_ && *charge_finger_ == down.finger_id) ||
-        (drag_ && drag_->finger == down.finger_id) || press_of(down.finger_id) != presses_.end()) {
+    if (pair_ || (drag_ && drag_->finger == down.finger_id) || press_of(down.finger_id) != presses_.end()) {
         return;
     }
 
@@ -227,7 +174,7 @@ void TouchInput::finger_moved(const sdl::FingerMoved& moved, TouchFrame& frame) 
             }
         }
     }
-    // A charging finger's moves, and fingers this input never took, do nothing.
+    // Fingers this input never took do nothing.
 }
 
 void TouchInput::finger_up(std::int64_t finger, float /*x*/, float /*y*/, std::uint64_t now_ms, TouchFrame& frame) {
@@ -241,12 +188,6 @@ void TouchInput::finger_up(std::int64_t finger, float /*x*/, float /*y*/, std::u
 
     if (pair_ && (pair_->first_id == finger || pair_->second_id == finger)) {
         end_pair(finger, now_ms, frame);
-        return;
-    }
-
-    if (charge_finger_ && *charge_finger_ == finger) {
-        charge_finger_.reset();
-        release_button(frame, controls::TouchButton::FIRE);
         return;
     }
 
@@ -308,18 +249,7 @@ void TouchInput::end_pair(std::int64_t lifted, std::uint64_t now_ms, TouchFrame&
 }
 
 void TouchInput::drag_lifted(const Drag& drag, std::uint64_t now_ms, TouchFrame& frame) {
-    if (drag.no_tap || drag.moved || now_ms < drag.down_ms) {
-        return;
-    }
-
-    const std::uint64_t held_ms = now_ms - drag.down_ms;
-    if (held_ms >= HOLD_MS) {
-        // Held still past the charge point and let go before a frame's poll
-        // saw it: the shot goes off as a press and release together.
-        pulse_button(frame, controls::TouchButton::FIRE);
-        return;
-    }
-    if (held_ms > TAP_MS) {
+    if (drag.no_tap || drag.moved || now_ms < drag.down_ms || now_ms - drag.down_ms > TAP_MS) {
         return;
     }
 
@@ -330,19 +260,13 @@ void TouchInput::drag_lifted(const Drag& drag, std::uint64_t now_ms, TouchFrame&
         return;
     }
 
+    // A tap on empty ground is remembered only so a second one beside it
+    // can centre the camera. It never fires: the shot is the FIRE button's
+    // alone, so aiming touches cannot loose it by accident.
     has_last_tap_ = true;
     last_tap_ms_ = now_ms;
     last_tap_x_ = drag.down_x;
     last_tap_y_ = drag.down_y;
-    press_button(frame, controls::TouchButton::FIRE);
-    fire_release_ms_ = now_ms + TAP_FIRE_MS;
-}
-
-void TouchInput::become_charge(TouchFrame& frame) {
-    charge_finger_ = drag_->finger;
-    charge_start_ms_ = drag_->down_ms + HOLD_MS;
-    drag_.reset();
-    press_button(frame, controls::TouchButton::FIRE);
 }
 
 }  // namespace wh::game

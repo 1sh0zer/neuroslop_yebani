@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -56,6 +57,19 @@ struct ZoomAction {
 constexpr std::array ZOOM_ACTIONS{ZoomAction{.action = controls::Action::ZOOM_IN, .way = MatchZoom::Way::CLOSER},
                                   ZoomAction{.action = controls::Action::ZOOM_OUT, .way = MatchZoom::Way::FARTHER}};
 
+// The HUD picture's size for a screen of `screen` at the display's density
+// `scale`: the screen in points. WA's HUD is drawn there at its own pixels
+// and spread over the screen as the picture shows, so on a dense display
+// (a phone) it is as large as the pages, not shrunk to absolute pixels on
+// a window-sized picture; at 1x it is the screen, as it was.
+sdl::PixelSize hud_size(const sdl::PixelSize& screen, float scale) {
+    const float density = scale > 0.0F ? scale : 1.0F;
+    const auto logical = [density](std::int32_t pixels) {
+        return std::max(std::int32_t{1}, static_cast<std::int32_t>(std::lround(static_cast<float>(pixels) / density)));
+    };
+    return {.width = logical(screen.width), .height = logical(screen.height)};
+}
+
 }  // namespace
 
 MatchScreen::MatchScreen(game::Match&& match, WorldPicture&& picture, WorldPicture&& hud,
@@ -63,7 +77,7 @@ MatchScreen::MatchScreen(game::Match&& match, WorldPicture&& picture, WorldPictu
                          std::optional<renderer::gpu::DropShadow> shadow,
                          std::optional<renderer::gpu::Lighting> lighting,
                          std::optional<renderer::gpu::Particles> particles, std::optional<renderer::gpu::Bloom> bloom,
-                         const sdl::PixelSize& screen)
+                         const sdl::PixelSize& screen, float hud_scale)
     : match_(std::move(match))
     , picture_(std::move(picture))
     , hud_(std::move(hud))
@@ -73,20 +87,22 @@ MatchScreen::MatchScreen(game::Match&& match, WorldPicture&& picture, WorldPictu
     , particles_(particles)
     , bloom_(bloom)
     , screen_(screen)
+    , hud_scale_(hud_scale > 0.0F ? hud_scale : 1.0F)
     , sizes_{.world = {.width = screen.width, .height = screen.height}, .hud = std::nullopt} {
     set_bindings(controls::default_bindings());
 }
 
 std::expected<MatchScreen, std::string> MatchScreen::create(game::Match&& match, const sdl::GpuDevice& device,
                                                             SDL_GPUTextureFormat format, const sdl::PixelSize& size,
-                                                            const game::MatchLook& look) {
+                                                            const game::MatchLook& look, float hud_scale) {
     // A match set to a backend before its screen gets a picture for it.
     auto picture = WorldPicture::create(device, format, size, match.backend());
     if (!picture) {
         return std::unexpected(std::move(picture.error()));
     }
 
-    auto hud = WorldPicture::create(device, format, size, match.backend(), game::PictureSizes::HUD_CLEAR);
+    auto hud = WorldPicture::create(device, format, hud_size(size, hud_scale), match.backend(),
+                                    game::PictureSizes::HUD_CLEAR);
     if (!hud) {
         return std::unexpected(std::move(hud.error()));
     }
@@ -116,7 +132,7 @@ std::expected<MatchScreen, std::string> MatchScreen::create(game::Match&& match,
     const auto particles = look.particles ? std::optional(renderer::gpu::Particles{}) : std::nullopt;
     const auto bloom = look.bloom ? std::optional(renderer::gpu::Bloom{}) : std::nullopt;
     return MatchScreen(std::move(match), std::move(*picture), std::move(*hud), std::move(canvas), shadow, lighting,
-                       particles, bloom, size);
+                       particles, bloom, size, hud_scale);
 }
 
 void MatchScreen::advance(std::uint64_t now_ms, controls::Devices& devices) {
@@ -219,16 +235,17 @@ std::expected<void, std::string> MatchScreen::draw(const sdl::GpuDevice& device,
     screen_ = {.width = static_cast<std::int32_t>(screen.width), .height = static_cast<std::int32_t>(screen.height)};
     const gpu::ZoomView view = gpu::zoom_view(screen_, zoom_.scale());
     picture_.resize(device, view.picture, "the match");
-    // Zoomed, the HUD keeps to the screen's own pixels, on a picture of its
-    // own over the world's.
+    // The HUD is drawn on a picture of its own over the world's, at the
+    // screen's points, and spread over the screen as it shows: it keeps
+    // its size as the world zooms beneath it, and on a dense display it
+    // is as large there as the pages are.
     const bool zoomed = zoom_.zoomed();
-    if (zoomed) {
-        hud_.resize(device, screen_, "the match's HUD");
-    } else if (canvas_) {
+    hud_.resize(device, hud_size(screen_, hud_scale_), "the match's HUD");
+    if (!zoomed && canvas_) {
         canvas_->release();
     }
 
-    if (const game::PictureSizes sizes = pictures(zoomed); sizes != sizes_) {
+    if (const game::PictureSizes sizes = pictures(); sizes != sizes_) {
         match_.resize(sizes);
         sizes_ = sizes;
     }
@@ -290,12 +307,9 @@ std::expected<void, std::string> MatchScreen::draw_zoomed(const sdl::CommandBuff
     return {};
 }
 
-game::PictureSizes MatchScreen::pictures(bool zoomed) const {
+game::PictureSizes MatchScreen::pictures() const {
     game::PictureSizes sizes{.world = {.width = picture_.width(), .height = picture_.height()}, .hud = std::nullopt};
-    if (zoomed) {
-        sizes.hud = {.width = hud_.width(), .height = hud_.height()};
-    }
-
+    sizes.hud = {.width = hud_.width(), .height = hud_.height()};
     return sizes;
 }
 

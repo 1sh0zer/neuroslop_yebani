@@ -45,12 +45,17 @@ public:
     // `match` shown on a screen of `size` pixels and drawn on `device`, for
     // screens of `format` (sdl::swapchain_format), with the player's `look`,
     // the drop shadow and bloom too when it has them, by the backend the match
-    // has. A match whose art doesn't build is no screen, and says why.
+    // has. The HUD keeps to the screen's points: its picture is the screen's
+    // size over the display's density `hud_scale`, drawn there and spread
+    // over the screen as it shows, so on a dense display it is as large as
+    // the pages, not WA's absolute pixels on a window-sized picture. A match
+    // whose art doesn't build is no screen, and says why.
     [[nodiscard]] static std::expected<MatchScreen, std::string> create(game::Match&& match,
                                                                         const sdl::GpuDevice& device,
                                                                         SDL_GPUTextureFormat format,
                                                                         const sdl::PixelSize& size,
-                                                                        const game::MatchLook& look);
+                                                                        const game::MatchLook& look,
+                                                                        float hud_scale);
 
     // The match's engine frames due by `now_ms`, the app's milliseconds, and
     // its zoom eased on to then; one this machine plays reads `devices`,
@@ -147,11 +152,10 @@ private:
                 std::optional<gpu::ZoomCanvas>&& canvas,
                 std::optional<renderer::gpu::DropShadow> shadow, std::optional<renderer::gpu::Lighting> lighting,
                 std::optional<renderer::gpu::Particles> particles, std::optional<renderer::gpu::Bloom> bloom,
-                const sdl::PixelSize& screen);
+                const sdl::PixelSize& screen, float hud_scale);
 
-    // The sizes the match draws for: its picture's, and with it the HUD's
-    // own when `zoomed`.
-    [[nodiscard]] game::PictureSizes pictures(bool zoomed) const;
+    // The sizes the match draws for: its picture's, and the HUD's own.
+    [[nodiscard]] game::PictureSizes pictures() const;
 
     // Whether the match zooms: SDL draws it zoomed, and the CPU as WA.exe
     // does, at its own size.
@@ -166,8 +170,8 @@ private:
 
     game::Match match_;
     WorldPicture picture_;
-    // WA's HUD while the match is zoomed in: at the screen's own pixels, over
-    // the world's picture.
+    // WA's HUD, always on a picture of its own over the world's: at the
+    // screen's points, spread over the screen as it shows.
     WorldPicture hud_;
     // The world zoomed, drawn larger before it is spread over the screen.
     // None in software rendering, where the CPU backend never zooms.
@@ -179,6 +183,9 @@ private:
     MatchZoom zoom_;
     // The screen drawn on last.
     sdl::PixelSize screen_;
+    // The display's density, for the HUD picture's size: the screen in
+    // points over it.
+    float hud_scale_ = 1.0F;
     // The sizes the match draws its frames for.
     game::PictureSizes sizes_;
     WheelNotches wheel_;

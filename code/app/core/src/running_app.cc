@@ -221,7 +221,7 @@ std::expected<MatchScreen, std::string> match_screen(game::Match&& match, const 
     }
 
     match.set_backend(backend);
-    auto screen = MatchScreen::create(std::move(match), device, format, *size, look);
+    auto screen = MatchScreen::create(std::move(match), device, format, *size, look, sdl::pixel_density(window));
     if (screen) {
         screen->set_bindings(bindings);
     }
@@ -747,7 +747,13 @@ void RunningApp::follow_screen() {
         entrance_.reset();
     }
 
-    if (exit_ && (!std::holds_alternative<MenuScreen>(screen_) || exit_->closed(now_ms_))) {
+    // A window resized since the exit's pictures were made (a phone turned
+    // as the match ends) leaves them the wrong size to draw through: the
+    // menu shows without the closing-in instead.
+    const auto window_size = sdl::pixel_size(window_);
+    if (exit_ && (!std::holds_alternative<MenuScreen>(screen_) || exit_->closed(now_ms_) ||
+                  (window_size && (window_size->width != exit_->size().width ||
+                                   window_size->height != exit_->size().height)))) {
         exit_.reset();
     }
 
@@ -1747,14 +1753,6 @@ void RunningApp::advance(std::uint64_t now_ms) {
     const auto* playing = std::get_if<MatchScreen>(&screen_);
     match_mark_.follow(ui_, playing != nullptr && playing->match().backend() == game::DrawBackend::SDL, game_folder_);
     if (auto* match = std::get_if<MatchScreen>(&screen_)) {
-        // What the fingers' timing is owed, before the match reads them:
-        // a held press charging, a tap's shot let go.
-        if (!touch_editing_) {
-            if (const auto frame = touch_input_.poll(now_ms)) {
-                apply_touch_frame(*frame);
-            }
-        }
-
         match->hold_zoom(game_input_.devices());
         match->scroll(game_input_.devices(), now_ms);
         match->advance(now_ms, game_input_.devices());
