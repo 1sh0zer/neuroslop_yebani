@@ -158,6 +158,9 @@ public:
     // The shown view's pointer stepped to the choice `rows` from the one
     // under it: the menu's choices, or the confirmation's answers.
     void step_selection(MenuOpen open, std::int32_t rows);
+    // The shown view's pointer stepped `columns` among the choices on its
+    // row: between a confirmation's answers side by side.
+    void step_columns(MenuOpen open, std::int32_t columns);
 
     // The slides: the menu toward 1.0 while either is open, by the frame's
     // speed factor (3.75 a second, the engine clock's frame speed) at least;

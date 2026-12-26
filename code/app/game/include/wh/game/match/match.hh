@@ -272,6 +272,10 @@ public:
     // as its weapon panel steps its lit cell): nothing while the menu is
     // closed or the match unshown.
     void step_escape_selection(std::int32_t rows) const;
+    // The pause menu's choice stepped by `columns` on its row (the front
+    // end's LEFT/RIGHT between a confirmation's answers): nothing while
+    // the menu is closed or the match unshown.
+    void step_escape_columns(std::int32_t columns) const;
     // Whether the front end's own weapon panel is open, where this machine
     // plays: while it is, a touch drag steers its cursor and must not drag
     // the camera instead.

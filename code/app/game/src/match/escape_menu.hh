@@ -62,6 +62,10 @@ public:
     // own weapon panel's lit cell.
     static void step_selection(const match_engine::Engine& engine, MatchResources& resources, std::int32_t rows);
 
+    // The shown menu's choice stepped by `columns` on its row, between a
+    // confirmation's answers side by side.
+    static void step_columns(const match_engine::Engine& engine, MatchResources& resources, std::int32_t columns);
+
 private:
     // The menu's pictures drawn as it opens.
     static void open_pictures(const match_engine::Engine& engine, MatchResources& resources,

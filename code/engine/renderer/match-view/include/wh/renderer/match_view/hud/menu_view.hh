@@ -105,6 +105,12 @@ public:
     // under it, as the weapon panel steps its lit cell: clamped to the
     // choices, and to the first when the pointer is over none.
     void step_selection(std::int32_t rows);
+    // The pointer shown over the middle of the choice `columns` from the
+    // one under it among the choices on its row (a confirmation's answers
+    // side by side), as the panel steps within a row: clamped to the row,
+    // and to the first choice when the pointer is over none. A row of one
+    // choice does not move.
+    void step_columns(std::int32_t columns);
     // The pointer moved by (`dx`, `dy`) and shown, within the bounds.
     void move_pointer(std::int32_t dx, std::int32_t dy);
 

@@ -141,6 +141,43 @@ TEST_CASE("stepping moves the pointer between choices, clamped, to the first fro
     CHECK(hit() == 0);
 }
 
+TEST_CASE("stepping columns moves between the choices on the row, like the panel's", "[menu-view]") {
+    Fonts fonts;
+    MenuView view(100, 80, BACKDROP, FRAME);
+    // Two answers side by side on one row, as a confirmation lays them out.
+    REQUIRE(view.add(fonts.driver, 30, 0, "Y", 10, true));
+    REQUIRE(view.add(fonts.driver, 70, 1, "N", 10, true));
+    const auto hit = [&view] { return view.hit(view.pointer_x(), view.pointer_y()); };
+
+    view.point_at_first();
+    CHECK(hit() == 0);
+    view.step_columns(1);
+    CHECK(hit() == 1);
+    view.step_columns(1);
+    CHECK(hit() == 1);
+    view.step_columns(-1);
+    CHECK(hit() == 0);
+    view.step_columns(-1);
+    CHECK(hit() == 0);
+    view.step_columns(0);
+    CHECK(hit() == 0);
+}
+
+TEST_CASE("stepping columns on a row of one choice does not move", "[menu-view]") {
+    Fonts fonts;
+    MenuView view(100, 80, BACKDROP, FRAME);
+    REQUIRE(view.add(fonts.driver, 50, 3, "AB", 4, true));
+    REQUIRE(view.add(fonts.driver, 50, 4, "CD", 24, true));
+    const auto hit = [&view] { return view.hit(view.pointer_x(), view.pointer_y()); };
+
+    view.move_pointer(49 - view.pointer_x(), 9 - view.pointer_y());
+    REQUIRE(hit() == 0);
+    view.step_columns(1);
+    CHECK(hit() == 0);
+    view.step_columns(-1);
+    CHECK(hit() == 0);
+}
+
 TEST_CASE("a press picks the choice under the pointer, or moves a slider", "[menu-view]") {
     Fonts fonts;
     MenuView view(100, 40, BACKDROP, FRAME);

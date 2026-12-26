@@ -6,6 +6,7 @@
 #include <wh/renderer/raster/clipped.hh>
 
 #include <algorithm>
+#include <vector>
 
 namespace wh::renderer::match_view {
 
@@ -153,6 +154,45 @@ void MenuView::step_selection(std::int32_t rows) {
     pointer_x_ = wrapping_add(item.left, item.right) / 2;
     pointer_y_ = wrapping_add(item.top, item.bottom) / 2;
     pointer_shown_ = true;
+}
+
+void MenuView::step_columns(std::int32_t columns) {
+    if (items_.empty() || columns == 0) {
+        return;
+    }
+
+    const std::int32_t current = hit(pointer_x_, pointer_y_);
+    const auto point_at = [this](std::size_t index) {
+        const Item& item = items_.at(index);
+        pointer_x_ = wrapping_add(item.left, item.right) / 2;
+        pointer_y_ = wrapping_add(item.top, item.bottom) / 2;
+        pointer_shown_ = true;
+    };
+
+    if (current < 0) {
+        point_at(0);
+        return;
+    }
+
+    // The choices on the current one's row, their bands overlapping: a
+    // confirmation's answers, or the choice alone on a menu row.
+    const Item& here = items_[static_cast<std::size_t>(current)];
+    std::vector<std::size_t> row;
+    std::size_t place = 0;
+    for (std::size_t index = 0; index < items_.size(); ++index) {
+        const Item& item = items_.at(index);
+        if (item.top < here.bottom && here.top < item.bottom) {
+            if (static_cast<std::int32_t>(index) == current) {
+                place = row.size();
+            }
+
+            row.push_back(index);
+        }
+    }
+
+    const auto last = static_cast<std::int32_t>(row.size()) - 1;
+    const auto target = static_cast<std::size_t>(std::clamp(static_cast<std::int32_t>(place) + columns, 0, last));
+    point_at(row.at(target));
 }
 
 void MenuView::move_pointer(std::int32_t dx, std::int32_t dy) {

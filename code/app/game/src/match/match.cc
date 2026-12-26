@@ -1492,6 +1492,12 @@ void Match::step_escape_selection(std::int32_t rows) const {
     }
 }
 
+void Match::step_escape_columns(std::int32_t columns) const {
+    if (playing_->resources) {
+        EscapeMenu::step_columns(playing_->engine, *playing_->resources, columns);
+    }
+}
+
 bool Match::panel_open() const { return playing_->keys && playing_->keys->input.panel().open(); }
 
 std::shared_ptr<sound::MatchSound> Match::sound() const { return playing_->sound; }

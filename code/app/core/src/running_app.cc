@@ -3425,9 +3425,9 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
                                   ? static_cast<float>(sizes.hud->height) / static_cast<float>(sizes.world.height)
                                   : 1.0F;
     // The overlay's own buttons lie over the menu too, and work it as
-    // they work the weapon panel: UP and DOWN step its choice (the
-    // confirmation's answers too), FIRE picks the choice lit. A finger
-    // elsewhere drags the cursor, as above.
+    // they work the weapon panel: UP and DOWN step its choice, LEFT and
+    // RIGHT step between the confirmation's answers side by side, FIRE
+    // picks the choice lit. A finger elsewhere drags the cursor, as above.
     std::optional<controls::TouchButton> pressed_button;
     if (const auto* down = std::get_if<sdl::FingerDown>(&event); down != nullptr) {
         for (const game::TouchButtonRect& rect : touch_rects_) {
@@ -3449,6 +3449,13 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
         down != nullptr && pressed_button &&
         (*pressed_button == controls::TouchButton::AIM_UP || *pressed_button == controls::TouchButton::AIM_DOWN)) {
         match_screen->match().step_escape_selection(*pressed_button == controls::TouchButton::AIM_UP ? -1 : 1);
+        light_button(*pressed_button, true);
+        menu_buttons_[down->finger_id] = *pressed_button;
+    } else if (const auto* down = std::get_if<sdl::FingerDown>(&event);
+               down != nullptr && pressed_button &&
+               (*pressed_button == controls::TouchButton::WALK_LEFT ||
+                *pressed_button == controls::TouchButton::WALK_RIGHT)) {
+        match_screen->match().step_escape_columns(*pressed_button == controls::TouchButton::WALK_LEFT ? -1 : 1);
         light_button(*pressed_button, true);
         menu_buttons_[down->finger_id] = *pressed_button;
     } else if (const auto* down = std::get_if<sdl::FingerDown>(&event);

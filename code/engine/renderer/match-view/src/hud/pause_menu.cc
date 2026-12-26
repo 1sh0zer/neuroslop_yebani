@@ -363,6 +363,19 @@ void PauseMenu::step_selection(MenuOpen open, std::int32_t rows) {
     }
 }
 
+void PauseMenu::step_columns(MenuOpen open, std::int32_t columns) {
+    switch (open) {
+    case MenuOpen::MENU:
+        menu_view_.step_columns(columns);
+        break;
+    case MenuOpen::CONFIRMATION:
+        confirmation_view_.step_columns(columns);
+        break;
+    case MenuOpen::NONE:
+        break;
+    }
+}
+
 void PauseMenu::slide(MenuOpen open, std::int32_t speed, const EngineSlew& slew, bool snap) {
     move_slide(open != MenuOpen::NONE ? Fixed::ONE_RAW : 0, menu_slide_, speed, slew.decay, snap);
     move_slide(open == MenuOpen::CONFIRMATION ? Fixed::ONE_RAW : 0, confirmation_slide_, slew.least, slew.decay, snap);

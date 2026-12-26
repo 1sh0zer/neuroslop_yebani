@@ -141,6 +141,10 @@ void EscapeMenu::step_selection(const match_engine::Engine& engine, MatchResourc
     resources.pause_menu().step_selection(open(engine), rows);
 }
 
+void EscapeMenu::step_columns(const match_engine::Engine& engine, MatchResources& resources, std::int32_t columns) {
+    resources.pause_menu().step_columns(open(engine), columns);
+}
+
 void EscapeMenu::open_pictures(const match_engine::Engine& engine, MatchResources& resources,
                                const sim::SettingsBlock& settings, std::int32_t volume) {
     const std::vector<match_view::PauseMenuTeam> teams = match_view::pause_menu_teams(engine.match(), settings);

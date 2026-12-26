@@ -274,6 +274,24 @@ TEST_CASE("stepping steps the menu's choice and the confirmation's answer, like 
     CHECK(menu.menu_view().pointer_y() == y);
 }
 
+TEST_CASE("stepping columns steps between a confirmation's answers, and nowhere in the menu", "[pause-menu]") {
+    Fonts fonts;
+    PauseMenu menu = every_choice(fonts);
+
+    // In the menu rows none share a row: stepping columns stays on Minimise.
+    menu.step_selection(MenuOpen::MENU, 1);
+    menu.step_columns(MenuOpen::MENU, 1);
+    CHECK(menu.press_menu(0, 0, true, words(), fonts.driver).kind == MenuPress::Kind::MINIMISE);
+
+    // Quit asks; right steps to No and a press there goes back, left to Yes.
+    point_menu(menu, fonts, 170, 40);  // Quit
+    REQUIRE(menu.press_menu(0, 0, true, words(), fonts.driver).kind == MenuPress::Kind::ASKED);
+    menu.step_columns(MenuOpen::CONFIRMATION, 1);
+    CHECK(menu.press_confirmation(0, 0, true) == taken(MenuPress::Kind::BACK));
+    menu.step_columns(MenuOpen::CONFIRMATION, -1);
+    CHECK(menu.press_confirmation(0, 0, true) == taken(MenuPress::Kind::CHOSEN, MenuChoice::QUIT));
+}
+
 TEST_CASE("the menu slides in while open and the confirmation while it asks", "[pause-menu]") {
     Fonts fonts;
     PauseMenu menu = every_choice(fonts);
