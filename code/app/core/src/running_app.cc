@@ -523,6 +523,7 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     // itself.
     rmlui::UI* interface = &**ui;
     interface->set_scale(Settings::UI::pixels_a_dp(checked.ui.scale));
+    interface->set_display_density(sdl::pixel_density(*window));
 
     const auto folder = sdl::asset_folder();
     if (!folder) {
@@ -3110,6 +3111,9 @@ void RunningApp::follow_touch() {
     const bool menu_up =
         match == nullptr || match->match().escape_menu() != game::EscapeMenuShown::NONE || match->match().typing();
     ui_input_.set_touch(menu_up, metrics.density);
+    // The pages follow the screen the window is on, should it move to one
+    // of another density; a no-op while it stays.
+    ui_.set_display_density(sdl::pixel_density(window_));
 
     const bool show = match != nullptr && touch_active();
     if (!show) {

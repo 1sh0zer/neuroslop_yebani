@@ -139,7 +139,8 @@ public:
     // Lays the pages out at the frame's size and runs their animations.
     // Unless set_scale fixed it, the pages grow with the frame: a dp is the
     // frame's size over 1280 by 720 dp, by the side that runs out first, and
-    // never less than 1x, whatever the system's display scale.
+    // never less than 1x; on a display denser than that growth (a phone),
+    // a dp is a point there instead, as set_display_density gives.
     void update(const sdl::PixelSize& size);
     // The same between frames, at the size the last update gave: the pages
     // show the values set since, so the next event meets them as they are.
@@ -169,6 +170,11 @@ public:
     // many that the frame holds less than 640 by 480 dp; that cap never goes
     // below 1x. With none, it grows with the frame again.
     void set_scale(std::optional<float> pixels_a_dp);
+    // The display's pixels per window point, for the automatic scale: past
+    // the growth the pages show at this density (see page_scale), so on a
+    // phone a dp is a point. Set again when the window comes to a display
+    // of another density; a fixed scale does not hear it.
+    void set_display_density(float density);
     // The pixels the pages' dp unit takes now.
     [[nodiscard]] float scale() const;
 

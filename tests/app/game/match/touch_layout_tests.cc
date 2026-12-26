@@ -113,7 +113,9 @@ TEST_CASE("the size percent sizes the buttons", "[game]") {
     REQUIRE(plain_fire != nullptr);
     REQUIRE(big_fire != nullptr);
     CHECK(close(big_fire->width, plain_fire->width * 2.0F));
-    CHECK(close(big_fire->centre_x(), plain_fire->centre_x()));
+    // Anchored to its corner: the bigger fire extends left from the same
+    // right edge, so its neighbours keep their room.
+    CHECK(close(big_fire->x + big_fire->width, plain_fire->x + plain_fire->width));
 }
 
 TEST_CASE("buttons stay inside the part of the window a finger can reach", "[game]") {
@@ -128,6 +130,52 @@ TEST_CASE("buttons stay inside the part of the window a finger can reach", "[gam
         CHECK(rect.y >= static_cast<float>(metrics.safe_y) - 1.0F);
         CHECK(rect.x + rect.width <= static_cast<float>(metrics.safe_x + metrics.safe_width) + 1.0F);
         CHECK(rect.y + rect.height <= static_cast<float>(metrics.safe_y + metrics.safe_height) + 1.0F);
+    }
+}
+
+TEST_CASE("no two buttons overlap, on any screen a phone has", "[game]") {
+    const auto overlaps = [](const wh::game::TouchButtonRect& a, const wh::game::TouchButtonRect& b) {
+        return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    };
+    const std::array screens{
+        TouchMetrics{.width = 2400, .height = 1080, .density = 2.5F},
+        TouchMetrics{.width = 2800, .height = 1272, .density = 2.944F},
+        TouchMetrics{.width = 1920, .height = 1080, .density = 2.5F},
+        TouchMetrics{.width = 1280, .height = 720, .density = 1.667F},
+        TouchMetrics{.width = 1272, .height = 2800, .density = 2.944F},
+    };
+    const std::array presets{
+        TouchLayoutPreset::RIGHT_HANDED, TouchLayoutPreset::LEFT_HANDED, TouchLayoutPreset::COMPACT};
+    for (const TouchMetrics& screen : screens) {
+        for (const TouchLayoutPreset preset : presets) {
+            for (const int scale : {100, 125, 200}) {
+                TouchLayoutConfig config;
+                config.preset = preset;
+                config.scale_percent = scale;
+                const auto rects = touch_button_rects(config, screen);
+                CAPTURE(screen.width, screen.height, static_cast<int>(preset), scale);
+                for (const wh::game::TouchButtonRect& rect : rects) {
+                    CAPTURE(static_cast<int>(rect.button));
+                    CHECK(rect.x >= -1.0F);
+                    CHECK(rect.y >= -1.0F);
+                    CHECK(rect.x + rect.width <= static_cast<float>(screen.width) + 1.0F);
+                    CHECK(rect.y + rect.height <= static_cast<float>(screen.height) + 1.0F);
+                    // A finger's target: never under 44 points a side.
+                    CHECK(rect.width >= 44.0F * screen.density * static_cast<float>(scale) / 100.0F - 1.0F);
+                }
+
+                // Past 125% only the right column's top may crowd on a
+                // phone; at 100% and 125% nothing touches.
+                if (scale <= 125) {
+                    for (std::size_t first = 0; first < rects.size(); ++first) {
+                        for (std::size_t second = first + 1; second < rects.size(); ++second) {
+                            CAPTURE(static_cast<int>(rects[first].button), static_cast<int>(rects[second].button));
+                            CHECK_FALSE(overlaps(rects[first], rects[second]));
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

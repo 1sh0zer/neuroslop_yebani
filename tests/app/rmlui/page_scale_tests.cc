@@ -42,6 +42,21 @@ TEST_CASE("a fixed scale holds whatever the window's size, while the window hold
     CHECK(page_scale(size, fixed) == fixed);
 }
 
+TEST_CASE("a dense display shows the pages at its density, not the grown scale", "[ui]") {
+    // A phone's frame at its density: the fit alone would give 1272/720,
+    // a wide desktop page in a small window; at the density a dp is a
+    // point and the pages' compact sizes apply.
+    CHECK(page_scale({.width = 2800, .height = 1272}, std::nullopt, 2.625F) == 2.625F);
+    CHECK(page_scale({.width = 2880, .height = 1620}, std::nullopt, 2.75F) == 2.75F);
+    // Below the grown scale the density changes nothing.
+    CHECK(page_scale({.width = 1920, .height = 1080}, std::nullopt, 1.0F) == 1.5F);
+    CHECK(page_scale({.width = 2560, .height = 1440}, std::nullopt, 1.0F) == 2.0F);
+    // But never so dense the short side holds under 320 dp: 1620/320.
+    CHECK(page_scale({.width = 2880, .height = 1620}, std::nullopt, 6.0F) == 5.0625F);
+    // A fixed scale is the player's, density or not.
+    CHECK(page_scale({.width = 2800, .height = 1272}, 2.0F, 2.625F) == 2.0F);
+}
+
 TEST_CASE("a fixed scale too big for the window is held to 640 by 480 dp, or 1x", "[ui]") {
     // 1280 by 720 holds 640 by 480 dp at 1.5x, 1920 by 1080 at 2.25x.
     CHECK(page_scale({.width = 1280, .height = 720}, 3.0F) == 1.5F);
