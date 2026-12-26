@@ -147,15 +147,15 @@ public:
 
     [[nodiscard]] std::optional<std::string> fallback_reason() const { return picture_.fallback_reason(); }
 
+    // The sizes the match draws for: its picture's, and the HUD's own.
+    [[nodiscard]] game::PictureSizes pictures() const;
+
 private:
     MatchScreen(game::Match&& match, WorldPicture&& picture, WorldPicture&& hud,
                 std::optional<gpu::ZoomCanvas>&& canvas,
                 std::optional<renderer::gpu::DropShadow> shadow, std::optional<renderer::gpu::Lighting> lighting,
                 std::optional<renderer::gpu::Particles> particles, std::optional<renderer::gpu::Bloom> bloom,
                 const sdl::PixelSize& screen, float hud_scale);
-
-    // The sizes the match draws for: its picture's, and the HUD's own.
-    [[nodiscard]] game::PictureSizes pictures() const;
 
     // Whether the match zooms: SDL draws it zoomed, and the CPU as WA.exe
     // does, at its own size.

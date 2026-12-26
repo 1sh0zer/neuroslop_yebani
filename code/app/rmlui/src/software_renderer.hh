@@ -25,6 +25,12 @@ class SoftwareRenderer final : public RenderInterface_SDL {
 public:
     explicit SoftwareRenderer(SDL_Renderer* renderer);
 
+    // Upstream's BeginFrame clears the output to black, which here would
+    // take the worlds already drawn under the pages with it: the same
+    // setup without the clear. (Hides the base's, which is not virtual;
+    // the interface is only ever begun as a SoftwareRenderer.)
+    void BeginFrame();
+
     Rml::TextureHandle LoadTexture(Rml::Vector2i& texture_dimensions, const Rml::String& source) override;
 
     // The picture by `name` from the next time its texture loads; its bytes
@@ -32,6 +38,7 @@ public:
     void set_picture(std::string_view name, Picture&& picture);
 
 private:
+    SDL_Renderer* renderer_ = nullptr;
     std::map<std::string, Picture, std::less<>> pictures_;
 };
 

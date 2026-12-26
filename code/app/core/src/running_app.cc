@@ -3365,12 +3365,66 @@ void RunningApp::route_touch(const sdl::Event& unplaced) {
                      taken ? "took it" : "left it to the match");
     }
 
-    if (taken || !std::holds_alternative<MatchScreen>(screen_)) {
+    const auto* match_screen = std::get_if<MatchScreen>(&screen_);
+    const bool menu_open =
+        match_screen != nullptr && match_screen->match().escape_menu() != game::EscapeMenuShown::NONE;
+    if (menu_finger_ && !menu_open) {
+        // The menu closed under a driving finger (Back, say): let its
+        // press go where the menu no longer reads it.
+        game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, false);
+        menu_finger_.reset();
+    }
+
+    if (taken || match_screen == nullptr) {
         return;
     }
 
-    if (const auto frame = touch_input_.apply(&event, time_ms)) {
-        apply_touch_frame(*frame);
+    if (!menu_open) {
+        if (const auto frame = touch_input_.apply(&event, time_ms)) {
+            apply_touch_frame(*frame);
+        }
+
+        return;
+    }
+
+    // The pause menu is the game's own, drawn by the game and driven by
+    // the pointer: its cursor reads motion, its choices a press. A
+    // finger drives it as the mouse does — travel scaled from the
+    // pages' pixels to the HUD picture's, where the menu is drawn.
+    const game::PictureSizes sizes = match_screen->pictures();
+    const float hud_scale_x = sizes.hud && sizes.world.width > 0
+                                  ? static_cast<float>(sizes.hud->width) / static_cast<float>(sizes.world.width)
+                                  : 1.0F;
+    const float hud_scale_y = sizes.hud && sizes.world.height > 0
+                                  ? static_cast<float>(sizes.hud->height) / static_cast<float>(sizes.world.height)
+                                  : 1.0F;
+    if (const auto* down = std::get_if<sdl::FingerDown>(&event); down != nullptr && !menu_finger_) {
+        menu_finger_ = down->finger_id;
+        menu_finger_x_ = down->x;
+        menu_finger_y_ = down->y;
+        game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, true);
+    } else if (const auto* moved = std::get_if<sdl::FingerMoved>(&event);
+               moved != nullptr && menu_finger_ && moved->finger_id == *menu_finger_) {
+        game_input_.apply_pointer_motion((moved->x - menu_finger_x_) * hud_scale_x,
+                                         (moved->y - menu_finger_y_) * hud_scale_y);
+        menu_finger_x_ = moved->x;
+        menu_finger_y_ = moved->y;
+    } else {
+        const std::int64_t lifted = [&event]() -> std::int64_t {
+            if (const auto* up = std::get_if<sdl::FingerUp>(&event)) {
+                return up->finger_id;
+            }
+
+            if (const auto* canceled = std::get_if<sdl::FingerCanceled>(&event)) {
+                return canceled->finger_id;
+            }
+
+            return -1;
+        }();
+        if (lifted >= 0 && menu_finger_ && lifted == *menu_finger_) {
+            game_input_.apply_pointer_button(controls::PointerButton::PRIMARY, false);
+            menu_finger_.reset();
+        }
     }
 }
 

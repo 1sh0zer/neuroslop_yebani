@@ -665,6 +665,13 @@ private:
     // The zoom button a pinch holds down, where it holds one: let go
     // where the pinch ends or turns the other way.
     std::optional<controls::TouchButton> zoom_held_;
+    // The finger driving the game's pause menu pointer while the menu
+    // is up, and where it last was: its travel moves the menu's cursor
+    // and its press is the menu's click, as the mouse's are. See
+    // route_touch.
+    std::optional<std::int64_t> menu_finger_;
+    float menu_finger_x_ = 0.0F;
+    float menu_finger_y_ = 0.0F;
     std::vector<game::TouchButtonRect> touch_rects_;
     std::optional<game::TouchButtonRect> touch_done_rect_;
     bool touch_edit_pending_ = false;

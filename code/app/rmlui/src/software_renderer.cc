@@ -16,7 +16,16 @@ constexpr std::size_t RGBA = 4;
 
 }  // namespace
 
-SoftwareRenderer::SoftwareRenderer(SDL_Renderer* renderer) : RenderInterface_SDL(renderer) {}
+SoftwareRenderer::SoftwareRenderer(SDL_Renderer* renderer) : RenderInterface_SDL(renderer), renderer_(renderer) {}
+
+void SoftwareRenderer::BeginFrame() {
+    SDL_SetRenderViewport(renderer_, nullptr);
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
+    const SDL_BlendMode blend = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+                                                           SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE,
+                                                           SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+    SDL_SetRenderDrawBlendMode(renderer_, blend);
+}
 
 Rml::TextureHandle SoftwareRenderer::LoadTexture(Rml::Vector2i& texture_dimensions, const Rml::String& source) {
     if (!source.starts_with(PICTURE_SOURCE)) {
