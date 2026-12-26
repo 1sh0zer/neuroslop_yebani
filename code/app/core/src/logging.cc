@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cstddef>
+#include <vector>
 #include <format>
 #include <memory>
 #include <system_error>
@@ -84,21 +85,31 @@ std::expected<void, std::string> move_earlier_runs(const std::filesystem::path& 
     return {};
 }
 
-}  // namespace
-
-std::expected<std::filesystem::path, std::string> start_logging(const std::filesystem::path& folder) {
+// The file sink for `folder`'s log, the earlier runs there moved up first.
+std::expected<std::shared_ptr<spdlog::sinks::rotating_file_sink_mt>, std::string> make_file_sink(
+    const std::filesystem::path& folder) {
     if (const auto moved = move_earlier_runs(folder); !moved) {
         return std::unexpected(moved.error());
     }
 
-    std::filesystem::path file = folder / LOG_FILE_NAME;
-    std::shared_ptr<spdlog::sinks::rotating_file_sink_mt> file_sink;
     try {
-        file_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(file.native(), MAX_LOG_FILE_BYTES,
-                                                                           KEPT_EARLIER_FILES, NEW_FILE_EACH_RUN);
+        return std::make_shared<spdlog::sinks::rotating_file_sink_mt>((folder / LOG_FILE_NAME).native(),
+                                                                      MAX_LOG_FILE_BYTES, KEPT_EARLIER_FILES,
+                                                                      NEW_FILE_EACH_RUN);
     } catch (const spdlog::spdlog_ex& error) {
         return std::unexpected(error.what());
     }
+}
+
+}  // namespace
+
+std::expected<std::filesystem::path, std::string> start_logging(const std::filesystem::path& folder) {
+    const auto made = make_file_sink(folder);
+    if (!made) {
+        return std::unexpected(made.error());
+    }
+
+    std::shared_ptr<spdlog::sinks::rotating_file_sink_mt> file_sink = *made;
 
     #ifdef __ANDROID__
     auto console_sink = std::make_shared<spdlog::sinks::android_sink_mt>("wormhead");
@@ -110,7 +121,28 @@ std::expected<std::filesystem::path, std::string> start_logging(const std::files
     // A crash keeps every line written before it.
     logger->flush_on(spdlog::level::trace);
     spdlog::set_default_logger(logger);
-    return file;
+    return folder / LOG_FILE_NAME;
+}
+
+std::expected<std::filesystem::path, std::string> move_logging(const std::filesystem::path& folder) {
+    spdlog::logger* logger = spdlog::default_logger_raw();
+    if (logger == nullptr) {
+        return start_logging(folder);
+    }
+
+    // The new file first: where it can't be made the log stays put.
+    const auto made = make_file_sink(folder);
+    if (!made) {
+        return std::unexpected(made.error());
+    }
+
+    logger->flush();
+    auto& sinks = logger->sinks();
+    std::erase_if(sinks, [](const spdlog::sink_ptr& sink) {
+        return std::dynamic_pointer_cast<spdlog::sinks::rotating_file_sink_mt>(sink) != nullptr;
+    });
+    sinks.push_back(*made);
+    return folder / LOG_FILE_NAME;
 }
 
 }  // namespace wh::app

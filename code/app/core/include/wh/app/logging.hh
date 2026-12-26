@@ -15,4 +15,9 @@ namespace wh::app {
 // stays where it was.
 [[nodiscard]] std::expected<std::filesystem::path, std::string> start_logging(const std::filesystem::path& folder);
 
+// The log file moved to `folder` (the runs before there moved up as at the
+// start): the console stays, the earlier file sink goes. Where `folder`'s
+// log can't be made, the log stays where it was.
+[[nodiscard]] std::expected<std::filesystem::path, std::string> move_logging(const std::filesystem::path& folder);
+
 }  // namespace wh::app

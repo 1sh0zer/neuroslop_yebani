@@ -17,11 +17,16 @@ namespace wh::gpu {
 
 namespace {
 
-using Rgba = std::array<std::uint8_t, 4>;
-
-[[nodiscard]] Rgba rgba_of(const assets::Rgb& colour) {
-    return {colour.red, colour.green, colour.blue, std::uint8_t{255}};
+// A colour as an RGBA8888 pixel value. The format packs by value (red
+// high, alpha low), so its bytes on a little-endian machine are
+// A,B,G,R: writing R,G,B,A bytes instead saturates red at 255 and
+// swaps green and blue, washing the scene pink.
+[[nodiscard]] std::uint32_t packed_pixel(const assets::Rgb& colour) {
+    return (static_cast<std::uint32_t>(colour.red) << 24) | (static_cast<std::uint32_t>(colour.green) << 16) |
+           (static_cast<std::uint32_t>(colour.blue) << 8) | 0xFFU;
 }
+
+void put_pixel(std::uint8_t* dest, std::uint32_t pixel) { std::memcpy(dest, &pixel, sizeof(pixel)); }
 
 }  // namespace
 
@@ -35,9 +40,9 @@ std::expected<void, std::string> blit_indexed(SoftwareCanvas canvas, const rende
         return {};
     }
 
-    std::array<Rgba, 256> colours{};
+    std::array<std::uint32_t, 256> colours{};
     for (std::size_t index = 0; index < colours.size(); ++index) {
-        colours[index] = rgba_of(palette[index]);
+        colours[index] = packed_pixel(palette[index]);
     }
 
     const renderer::ClipRect on{.left = std::max(place.left, std::int32_t{0}),
@@ -47,21 +52,33 @@ std::expected<void, std::string> blit_indexed(SoftwareCanvas canvas, const rende
     const std::span<const std::uint8_t> pixels = source.pixels();
     const std::int32_t stride = source.stride();
 
+    // The source stepped in 32.32, the step rounded up so a pixel landing
+    // exactly on a source boundary still takes the nearer source pixel:
+    // an add a pixel, where dividing per pixel cost most of the frame.
+    const std::int64_t step_x =
+        ((static_cast<std::int64_t>(source.width()) << 32) + place_width - 1) / place_width;
+    const std::int64_t step_y =
+        ((static_cast<std::int64_t>(source.height()) << 32) + place_height - 1) / place_height;
     for (std::int32_t y = on.top; y < on.bottom; ++y) {
-        const auto source_y = static_cast<std::size_t>(
-            (static_cast<std::int64_t>(y - place.top) * source.height()) / place_height);
+        const auto source_y = static_cast<std::size_t>((static_cast<std::int64_t>(y - place.top) * step_y) >> 32);
         const std::uint8_t* source_row = pixels.data() + source_y * static_cast<std::size_t>(stride);
         std::uint8_t* canvas_row = canvas.pixels + static_cast<std::size_t>(y) * static_cast<std::size_t>(canvas.stride);
 
-        for (std::int32_t x = on.left; x < on.right; ++x) {
-            const auto source_x = static_cast<std::size_t>(
-                (static_cast<std::int64_t>(x - place.left) * source.width()) / place_width);
-            const std::uint8_t index = source_row[source_x];
-            if (clear && index == *clear) {
-                continue;
+        std::int64_t at = static_cast<std::int64_t>(on.left - place.left) * step_x;
+        if (!clear) {
+            for (std::int32_t x = on.left; x < on.right; ++x) {
+                put_pixel(canvas_row + static_cast<std::size_t>(x) * sizeof(std::uint32_t),
+                          colours[source_row[static_cast<std::size_t>(at >> 32)]]);
+                at += step_x;
             }
-
-            std::memcpy(canvas_row + static_cast<std::size_t>(x) * Rgba{}.size(), colours[index].data(), Rgba{}.size());
+        } else {
+            for (std::int32_t x = on.left; x < on.right; ++x) {
+                const std::uint8_t index = source_row[static_cast<std::size_t>(at >> 32)];
+                at += step_x;
+                if (index != *clear) {
+                    put_pixel(canvas_row + static_cast<std::size_t>(x) * sizeof(std::uint32_t), colours[index]);
+                }
+            }
         }
     }
 
@@ -77,12 +94,12 @@ void fill_canvas(SoftwareCanvas canvas, const renderer::ClipRect& rect, const as
                                 .top = std::max(rect.top, std::int32_t{0}),
                                 .right = std::min(rect.right, canvas.width),
                                 .bottom = std::min(rect.bottom, canvas.height)};
-    const Rgba rgba = rgba_of(colour);
+    const std::uint32_t pixel = packed_pixel(colour);
 
     for (std::int32_t y = on.top; y < on.bottom; ++y) {
         std::uint8_t* row = canvas.pixels + static_cast<std::size_t>(y) * static_cast<std::size_t>(canvas.stride);
         for (std::int32_t x = on.left; x < on.right; ++x) {
-            std::memcpy(row + static_cast<std::size_t>(x) * rgba.size(), rgba.data(), rgba.size());
+            put_pixel(row + static_cast<std::size_t>(x) * sizeof(pixel), pixel);
         }
     }
 }
@@ -138,6 +155,7 @@ std::expected<SoftwareCanvas, std::string> SoftwarePresenter::lock(const sdl::Pi
                .width = size.width,
                .height = size.height,
                .stride = pitch};
+    clear_ = clear;
     fill_canvas(locked_, {.left = 0, .top = 0, .right = size.width, .bottom = size.height}, clear);
     return locked_;
 }
@@ -149,6 +167,15 @@ void SoftwarePresenter::show_canvas() {
 
     SDL_UnlockTexture(texture_.get());
     locked_.pixels = nullptr;
+
+    // The output still holds the last frame's interface over the last
+    // canvas: cleared under this frame's canvas, since the interface's
+    // own frame-beginning no longer clears it (that would take the
+    // canvas with it).
+    SDL_SetRenderDrawColor(renderer_.get(), clear_.red, clear_.green, clear_.blue, 255);
+    if (!SDL_RenderClear(renderer_.get())) {
+        spdlog::warn("the software output isn't cleared: {}", sdl::last_error());
+    }
 
     if (!SDL_RenderTexture(renderer_.get(), texture_.get(), nullptr, nullptr)) {
         spdlog::warn("the software canvas isn't shown: {}", sdl::last_error());

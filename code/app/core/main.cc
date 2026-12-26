@@ -59,6 +59,18 @@ void start_log_file(const std::filesystem::path& folder) {
     spdlog::info("log file {}", wh::utils::utf8_text(*file));
 }
 
+// The log follows the settings into the game folder for the rest of the
+// run; where the new file can't be made it stays where it was.
+void move_log_file(const std::filesystem::path& folder) {
+    const auto file = wh::app::move_logging(folder);
+    if (!file) {
+        spdlog::warn("the log stays where it was: {}", file.error());
+        return;
+    }
+
+    spdlog::info("log file {}", wh::utils::utf8_text(*file));
+}
+
 void save_settings(const wh::app::Settings& settings, const std::filesystem::path& file) {
     if (const auto saved = settings.save(file); !saved) {
         spdlog::warn("settings not saved to {}: {}", wh::utils::utf8_text(file), saved.error());
@@ -153,12 +165,14 @@ int main(int argc, char* argv[]) {
     }
 
     // Without a user folder the app still runs, but logs to the console alone
-    // and starts from the default settings, keeping none.
-    const auto folder = wh::sdl::user_folder(ORGANISATION_NAME, USER_FOLDER_NAME);
-    if (folder) {
-        start_log_file(*folder);
+    // and starts from the default settings, keeping none. The settings and
+    // the log move into the game folder once it is known (below); the user
+    // folder is their first home and the fallback while it isn't.
+    const auto home_folder = wh::sdl::user_folder(ORGANISATION_NAME, USER_FOLDER_NAME);
+    if (home_folder) {
+        start_log_file(*home_folder);
     } else {
-        spdlog::warn("no user folder: {}", folder.error());
+        spdlog::warn("no user folder: {}", home_folder.error());
     }
 
     spdlog::info("{} {}", APP_NAME, version);
@@ -171,14 +185,34 @@ int main(int argc, char* argv[]) {
 
     std::optional<std::filesystem::path> settings_file;
     wh::app::Settings settings;
-    if (folder) {
-        settings_file = *folder / SETTINGS_FILE_NAME;
+    if (home_folder) {
+        settings_file = *home_folder / SETTINGS_FILE_NAME;
         spdlog::info("settings file {}", wh::utils::utf8_text(*settings_file));
         settings = wh::app::Settings::load(*settings_file);
     }
 
     if (!command_line) {
         return fail(command_line.error());
+    }
+
+    // The settings and the log live beside the game files, in the player's
+    // game folder (the command line's, else the saved one): a settings file
+    // already there wins over the user folder's. Until a game folder is set
+    // (the Welcome page sets it) or it has gone, both stay in the user
+    // folder.
+    const std::filesystem::path game_folder = command_line->game_folder.value_or(settings.game.folder);
+    if (!game_folder.empty() && wh::app::has_game_files(game_folder)) {
+        const std::filesystem::path game_settings = game_folder / SETTINGS_FILE_NAME;
+        if (std::filesystem::exists(game_settings)) {
+            settings = wh::app::Settings::load(game_settings);
+            settings.game.folder = game_folder;
+            spdlog::info("settings file {}", wh::utils::utf8_text(game_settings));
+        }
+
+        settings_file = game_settings;
+        if (!home_folder || *home_folder != game_folder) {
+            move_log_file(game_folder);
+        }
     }
 
     // The Welcome page opens when no folder is set, and again when the game
@@ -190,7 +224,6 @@ int main(int argc, char* argv[]) {
     }
 
     // --game-dir is for this run only; the settings keep their own folder.
-    const std::filesystem::path game_folder = command_line->game_folder.value_or(settings.game.folder);
     log_game_folder(game_folder);
 
     // The app's own run is where WormNET's server, the WormNAT2 proxy and the

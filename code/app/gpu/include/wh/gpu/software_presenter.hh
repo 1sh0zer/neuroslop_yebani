@@ -90,6 +90,8 @@ private:
     Renderer renderer_;
     Texture texture_;
     SoftwareCanvas locked_{};
+    // The last lock's clear, for clearing the output under the canvas.
+    assets::Rgb clear_{};
     std::int32_t texture_width_ = 0;
     std::int32_t texture_height_ = 0;
 };

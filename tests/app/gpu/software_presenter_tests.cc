@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <string_view>
 #include <vector>
 
@@ -27,9 +28,15 @@ using wh::renderer::IndexedSurface;
     return colours;
 }
 
+// The palette colour of `index` as RGBA8888 bytes: the format packs by
+// value (red high, alpha low), so the bytes are endian-dependent.
 [[nodiscard]] std::array<std::uint8_t, 4> colour(int index) {
-    return {static_cast<std::uint8_t>(index), static_cast<std::uint8_t>(255 - index),
-            static_cast<std::uint8_t>(index * 2), std::uint8_t{255}};
+    const std::uint32_t pixel = (static_cast<std::uint32_t>(index) << 24) |
+                                (static_cast<std::uint32_t>(255 - index) << 16) |
+                                (static_cast<std::uint32_t>(index * 2) << 8) | 0xFFU;
+    std::array<std::uint8_t, 4> bytes{};
+    std::memcpy(bytes.data(), &pixel, sizeof(pixel));
+    return bytes;
 }
 
 struct Canvas {
