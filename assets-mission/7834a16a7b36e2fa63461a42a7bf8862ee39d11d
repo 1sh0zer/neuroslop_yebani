@@ -1,0 +1,11 @@
+[Mission]
+MissionNumber=0
+Wiption]
+Nand-99
+[Teams]
+TeamsInMission=2
+[HumanTeam]
+NumberOfWorms=2
+_Barm1_ÿcdon=1
+[Enviroment]
+LandFile=Heal

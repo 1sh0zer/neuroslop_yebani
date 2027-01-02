@@ -1,0 +1,8 @@
+[menu]
+minimize=E
+[match]
+jump= t
+[chat]
+text_paste=S
+[camera]
+d

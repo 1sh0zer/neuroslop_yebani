@@ -1,0 +1,6 @@
+[menu]
+minimize  =L, t, G
+[match]
+jump = n, r, h
+fire =Mouse.Left, Gamepad.LeftX-, t
+a

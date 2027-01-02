@@ -1,0 +1,15 @@
+[Mission]
+MissionNumber=1
+WinningCondition=5
+[Description]
+N5ame=5
+[Options]
+TurnTime=20
+RoundTime=-99
+[Ten=2
+[HumanTeam]
+NumberOfWorms=6
+Ammo_Bazooka=3
+Delay__Armageddon=1
+[Enviroment]
+LandFile=landÄdad=1

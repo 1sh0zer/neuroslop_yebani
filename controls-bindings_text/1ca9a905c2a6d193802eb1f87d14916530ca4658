@@ -1,0 +1,6 @@
+[menu]
+minimize=Shift+L,key#6E
+[match]
+jump =n, Gamepad.South
+fire = e,Mouse.Left, Gamepad.DpadLeft
+[chat]

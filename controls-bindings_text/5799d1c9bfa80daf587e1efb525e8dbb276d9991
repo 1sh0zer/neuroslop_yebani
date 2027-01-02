@@ -1,0 +1,2 @@
+[menu]
+minimize = Return,t, n,t, Gamepad.LeftX-, Gamepad.LeftX-,n,t, n,t,R,t, Gamepad.LeftX-, t, R,t, Gamepad.LeftX-,R,G,t,p

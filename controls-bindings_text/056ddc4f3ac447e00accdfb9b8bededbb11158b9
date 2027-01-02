@@ -1,0 +1,7 @@
+[match]
+jump=R,KpEnter, Gamepad.South
+fire=Space,Mouse.Left
+walk_left =Alt+V
+[camera]
+camera_lock= e
+camera_scroll_lock= S

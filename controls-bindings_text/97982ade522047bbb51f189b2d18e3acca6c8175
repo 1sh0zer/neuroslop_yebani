@@ -1,0 +1,5 @@
+[menu]
+minimize =e
+[cursor]
+direction_left =Left
+shape_next=Left

@@ -1,0 +1,7 @@
+[menu]
+minimize = Escape
+pause_menu = Escape
+[cursor]
+direction_left  = Right
+cursor_fast = LeftShift,e, Mouse.Right
+asert, Scr

@@ -1,0 +1,4 @@
+[menu]
+minimize =Gamepad.RightTrigger+
+[match]
+jump =Gamepad.RightTrigger+

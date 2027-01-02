@@ -1,0 +1,10 @@
+[menu]
+minimize = Shift+Escape
+pause_menu = Escape
+[cursor]
+direction_left = LeftShift, RightShift, Gamepad.RightTrigger+
+[game]
+open_chat = Key#1E
+#me GamepAlt+V
+[camera]
+camera_scroll_lock = ScrollLock,R,t,  ScrollLock

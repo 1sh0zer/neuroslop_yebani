@@ -1,0 +1,5 @@
+
+[cursor]
+direction_left = Key#8E
+[game]
+open_chat=Key#15

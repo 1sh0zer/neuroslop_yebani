@@ -1,0 +1,13 @@
+[menu]
+minimize = Escape
+pause_menu =Escape
+[cursor]
+direction_left = Left
+shape_next = Right
+cursor_fast =t
+[game]
+open_chat=Key#2E
+[match]
+jump= Return, KpEnter, Gamepad.South
+fire = Mouse.Left
+ol

@@ -1,0 +1,3 @@
+
+[match]
+jump = Return,t, Return,t, G, Gamepad.LeftX-, n,t,n,t,R,t,Gamepad.LeftX-, n,t, n,t, n,t, R,t,Gamepad.LeftX-,n,t, n,t, R, G,t,p

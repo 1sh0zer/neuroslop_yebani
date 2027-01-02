@@ -1,0 +1,4 @@
+[menu]
+minimize=Escape
+[match]
+jump =Return,Return,Return,t

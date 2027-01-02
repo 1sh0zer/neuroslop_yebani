@@ -1,0 +1,15 @@
+[Mission]
+MissionNumber=1
+WinningCondition=3
+e.criptionRoundTime=-:=0
+[HumanTeam]
+NumberOfWorms=2
+ANameNumee*=3
+Wo=5
+Ammo_Armageddon=1
+[Enviroment]
+LandFile=datat
+Wind=-1
+FixedWind=-35
+Friction=96
+Sound=3

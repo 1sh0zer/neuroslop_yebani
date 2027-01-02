@@ -1,0 +1,19 @@
+[menu]
+minimize = Escape
+pause_menu = e
+[cursor]
+direction_left = Left
+shape_next = Right
+cursor_fast = Gamepad.RightTrigger+
+[game]
+open_chat =E
+# ke
+[match]
+jump= h
+fire =t
+walk_left= Gamepad.LeftX-,t
+[cHat]
+text_paste = Shift+Alt+Insert,Ctrl+V
+[camera]
+camera_lock= Home
+camera_scroll_lock = ScrollLock

@@ -1,0 +1,7 @@
+[match]
+jump = Return,t,t, n,t, Return,t, Gamepad.LeftX-, n,R,t, G,   R, G,R,t, G, n,t, n,t, R, Return,t, n,t,n,t, Gamepad.LeftX-, n,t, n,t
+walk_left= Left, Gamepad.Leftx-,Gamepad.DpadLeft
+[chat]
+text_paste = Shift+NoCtrl+NoAlt+Insert, NoShift+Ctrl+Alt+V
+[camera]
+camera_scroll_lock = ScrollLock,R,t, G, Return,t, Gamepad.LeftX-,n, t, n,t,n,t, Gamepad.LeftX-, n, Gamepad.LeftX-, n,t,n,t,R,t, G, n,t,  R, G,R,t, n,t,R,t, G, n,R,t, G, n,t, n,t, R, n,t, Gamepad.LeftX-, n,t, n, Return,t, Gamepad.LeftX-, n,t, x,t,R,t, G, n,t, n,t, R, G

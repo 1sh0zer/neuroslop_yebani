@@ -1,0 +1,13 @@
+[menu]
+minimize = Escape
+pause_menu = Escape
+[cursor]
+direction_left = Left
+shape_next = Right
+cursor_fast = LeftShift, RightShift,Gamepad.RightTrigger+
+[game]
+open_chat =Key#4E
+[match]
+jump=Return,KpEnter, Gamepad.South
+fire= Space, Mouse.Left
+walk_left =Gamepad.LeftX-,Alt+Insert, ScrollLock

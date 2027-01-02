@@ -1,0 +1,9 @@
+[menu]
+[cursor]
+
+cursor_fast = Gamepad.RightTrigger+
+[match]
+
+fire =Gamepad.LeftTrigger+, Gamepad.LeftTrigger+
+walk_left=Left,Gamepad.LeftTrigger+
+#õf

@@ -1,0 +1,6 @@
+[menu]
+minimize=Escape
+pause_menu= Escape
+[cursor]
+direction_left=Left
+shape_next = RightShift,

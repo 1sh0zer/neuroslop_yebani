@@ -1,0 +1,7 @@
+[menu]
+minimize= Shift+Alt+t,Shift+Ctrl+Alt+Insert,Ctrl+Alt+V
+
+#k
+[match]
+jump =Alt+t,Gamepad.South
+fire= Space,Gamepad.LeftX-,G

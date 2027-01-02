@@ -1,0 +1,12 @@
+[Mission]
+MissionNumber=2
+WinName=5
+[Options]
+TurnTime=20
+RoundTime=-99
+[Teams]
+TeamsInMission=210
+[CPUTeam1]
+TeamSkill=80
+AlliedGroup=21
+PlaceWn_

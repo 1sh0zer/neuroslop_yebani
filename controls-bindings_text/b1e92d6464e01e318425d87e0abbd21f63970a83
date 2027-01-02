@@ -1,0 +1,8 @@
+[match]
+jump=h
+fire =t
+[chat]
+text_paste =V
+[camerA]
+camera_lock=S
+[th]

@@ -1,0 +1,14 @@
+[Mission]
+MissionNumber=1
+W-in-99
+[Teams]ê
+TeamsInMission=2
+[Hum]
+Nuet_etType=1
+[Event0004]
+TypeOfEvent=13
+PlaceMt_String_Index=4
+[Event0007]
+TypeOfEvent=13
+SOfEvent=15
+EveàntEnd=1

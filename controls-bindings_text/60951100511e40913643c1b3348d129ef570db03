@@ -1,0 +1,8 @@
+[menu]
+[cursor]
+[match]
+
+fire =Gamepad.LeftTrigger+, Gamepad.LeftTrigger+
+#4e
+walk_left=Left,Gamepad.LeftTrigger+
+f

@@ -1,0 +1,14 @@
+[Mission]
+MissionNumber[Mission]
+MissionNumber=0
+WinningCondition=09
+[Teams]
+TeamsInMission=2
+[HumanTeam]
+NumberOfWormsan=-1
+[Event0002]
+TypeOfEvent=2
+Retries=1
+Porm1_XPition=5on=1
+[Enviroment]
+LandFile=romenWinniai

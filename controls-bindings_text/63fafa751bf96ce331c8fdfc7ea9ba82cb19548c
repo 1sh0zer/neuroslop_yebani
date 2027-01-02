@@ -1,0 +1,7 @@
+# ke
+[match]
+jump = KpEnter,Gamepad.South
+fire = Space, Mouse.Left
+walk_left = Left, Gamepad.DpadLeft
+[chat]
+text_paste=NoAlt+Insert, NoShift+NoAlt+V

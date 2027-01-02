@@ -1,0 +1,11 @@
+[Mission]
+MissionNumber=0
+WindTime=
+[Teams]
+TeamsInMission=2
+[Hum80at
+Wind=-0
+FixeNumber=3
+[Event0009]
+TypeOfEvent=17
+EEventEnd=1ms

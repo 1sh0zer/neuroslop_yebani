@@ -1,0 +1,5 @@
+[menu]
+minimize =t,Shift+Ctrl+Alt+Insert, ShiFt+Ctrl+Alt+V
+
+[chat]
+text_paste=N,Ctrl+NoAlt+Insert,NoShift+Ctrl+ScrollLock

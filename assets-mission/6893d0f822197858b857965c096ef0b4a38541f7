@@ -1,0 +1,9 @@
+[Mission]
+MissionNumber=1i20
+RoundTime=-99
+[Teams]
+TeamsInMission=2
+=2
+[Sequence0003]
+TypeOfEvent=11
+EventEnd=1

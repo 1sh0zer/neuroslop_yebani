@@ -1,0 +1,4 @@
+[match]
+jump =NoShift+V
+[camera]
+camera_lock=NoShift+C 

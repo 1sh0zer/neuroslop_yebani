@@ -1,0 +1,11 @@
+[menu]
+minimize = Shift+Escape
+pause_menu =e
+[cursor]
+direction_left=
+shape_next = Shift+NoAlt+Insert,Shift+Ctrl+NoAlt+Insert, ShiFt+Ctrl+Alt+LeftShift, RightShift,Gamepad.DpadLeft
+[chat]
+text_paste = Shift+NoAlt+Insert, Shift+Ctrl+N
+[camera]
+camera_lock =Home
+camera_scroll_lock =ScrollLock

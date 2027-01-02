@@ -1,0 +1,3 @@
+[match]
+fire=Gamepad.LeftTrigger+,Gamepad.LeftTrigger+
+#

@@ -1,0 +1,7 @@
+[menu]
+minimize= Escape
+pause_menu=e
+[cursor]
+direction_left =L
+shape_next=t
+cursor_fast=LeftShift,RightShift,  Key#5E

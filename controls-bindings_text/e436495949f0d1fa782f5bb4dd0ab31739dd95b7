@@ -1,0 +1,8 @@
+[menu]
+minimize=Shift+Alt+t,Shift+Ctrl+Alt+Insert,ShiFt+Alt+V
+
+#ke
+[match]
+jump =Alt+t,Shift+Alt+t,Shift+Ctrl+Alt+Insert,ShiFt+Ctrl+Alt+V
+
+#ft

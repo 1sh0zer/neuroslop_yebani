@@ -1,0 +1,4 @@
+[menu]
+minimize=Key#7E
+[match]
+fire=Key#01

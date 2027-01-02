@@ -1,0 +1,2 @@
+[match]
+jump =n,t, Gamepad.LeftX-, G, G,   R,G,R,t, n,t,R,t, G, n,R,t, G,   R,G,R,t, n,t,R,t, G, n,R,t, G,n,n,t,R,t, G, n,R,t, G, n,t, t, G, n,R,t, G, n,t, G, n,t, n,t,R, G,R,t, G, n,t, n,t,G, n,t,n,t,  G,p

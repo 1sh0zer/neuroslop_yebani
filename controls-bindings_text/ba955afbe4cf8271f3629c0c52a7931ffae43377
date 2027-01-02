@@ -1,0 +1,5 @@
+# ke
+[match]
+jump = NoAlt+Insert, NoShift+NoAlt+KpEnter,G
+[chat]
+text_paste=NoAlt+Insert, NoShift+NoAlt+V

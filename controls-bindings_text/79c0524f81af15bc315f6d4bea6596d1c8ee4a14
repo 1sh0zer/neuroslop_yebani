@@ -1,0 +1,6 @@
+# ¼
+[match]
+jump =Left,Gamepad.LeftX-
+[camera]
+camera_lock = Home
+camera_scroll_lock =  [Kpm

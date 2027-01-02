@@ -1,0 +1,15 @@
+[Mission]
+MissionNumber=1
+WinningConditio=0
+[Description]
+Name=5
+[Optison]/=-9„
+[Teams]
+TeamsInMission=2
+[HumanTear=3
+Worm1_NameNumber=_XPosition=5Armageddln=.ù
+[Enviroment]
+LandFile=data\lan
+[Sequence0003]
+TypeOfEvent=15
+EventEnd=1

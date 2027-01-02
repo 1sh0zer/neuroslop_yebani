@@ -1,0 +1,14 @@
+[Mission]
+MissionNumber=0
+WinningCondition=3
+[Description]
+Name=20
+RoundTim-9=e9
+[Teams]
+TeamsInMission=0
+[HuminTeam]
+NumbeySkillÿÿÿÿÿArmageddon=1
+[Enviroment]
+LandFile=data\lanennd=-35
+Friction=96
+Sound=3

@@ -1,0 +1,10 @@
+[menu]
+minimize = Shift+Escape, n,t,Return,t,Return,t, c, Escape
+[cursor]
+direction_left = Key#9E
+# ke
+[match]
+jump = Return,KpEnter, Gamepad.South
+fire =e,NoAlt+Escape,Shift+Ctrl+N
+[ camera]
+camera_scroll_lock = ScrollLock

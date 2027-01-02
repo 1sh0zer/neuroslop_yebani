@@ -1,0 +1,6 @@
+[match]
+jump = Gamepad.South
+walk_left = L, Gamepad.DpadLeft
+[chat]
+text_paste = Gamepad.DpadLeft
+[

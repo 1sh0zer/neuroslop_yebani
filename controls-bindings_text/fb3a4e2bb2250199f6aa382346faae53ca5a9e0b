@@ -1,0 +1,2 @@
+[match]
+jump =G, n,t, G,s,t, G, n,t, n,t, G, G,s,R,t, G, R, G,G,s, G, n,t, n,t,  G,G, G,s,t,t, G, n,G,s,t, G, n,t, n, G,s,t, G, n,t, n,t, G, G,s, G, R, G,G,s, G, n,t, n,t,  G,G, G,S,t,t, n, G, R, G,G,s, n,t, n,t,  G,R, G, G,s,t, G,  n,t,  G, t, t,R,t, G,s,R,t, G, R, G,G,s,t, G,s,t, G, n, n,t,   G, G, t, t,R,t, G,G,s,G, G,G,s, G,  p

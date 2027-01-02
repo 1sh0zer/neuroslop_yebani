@@ -1,0 +1,7 @@
+
+[match]
+jump =h
+fire= Left
+walk_left=t
+[chat]
+text_paste =oA

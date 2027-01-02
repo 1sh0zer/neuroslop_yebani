@@ -1,0 +1,12 @@
+[menu]
+minimize = Shift+Escape
+pause_menu = Escape
+[cursor]
+direction_left = Left
+shape_next = Right
+cursor_fast = Left
+[match]
+jump =Space, Left, G
+[camera]
+camera_lock = Home
+camera_scroll_lock = 

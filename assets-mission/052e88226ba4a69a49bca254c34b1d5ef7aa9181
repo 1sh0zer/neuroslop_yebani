@@ -1,0 +1,11 @@
+[Mission]n]
+MissiooN+m
+MissionNumber=$
+WinningConditionTime=-99me=-;9
+[Teams]
+TeamsInMission=2
+[H
+L=daceTrg
+[Event0004]
+TypeOfEvent=13Event=fEvent=2
+Retries=1

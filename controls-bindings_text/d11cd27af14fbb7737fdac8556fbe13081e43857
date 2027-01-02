@@ -1,0 +1,15 @@
+[menu]
+minimize = Shift+Escape
+pause_menu = Escape
+[cursor]
+direction_left = LeftShift, RightShift, Gamepad.RightTrigger+
+[game]
+open_chat = Key#2E
+#m ke
+[match]
+jump =Return,KpEnter, Gamepad.South
+fire = Mouse.Left, Gamepad.LeftX-, Gamepad.DpadLeft
+[chat]
+text_paste = Shift+Alt+Insert, NoShift+Ctrl+V
+[camera]
+camera_lock = ScrollLock

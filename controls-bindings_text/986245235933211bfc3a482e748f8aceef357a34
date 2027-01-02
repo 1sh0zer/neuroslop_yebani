@@ -1,0 +1,7 @@
+# s
+[match]
+jump =h
+fire = Space, Mouse.Left
+walk_left =Gamepad.LeftX-, Gamepad.DpadLeft
+[chat]
+text_paste= Shift+NoCtrl+NoAlt+I, NoShift+V

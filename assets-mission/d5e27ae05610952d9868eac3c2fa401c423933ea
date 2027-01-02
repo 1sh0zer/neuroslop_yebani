@@ -1,0 +1,14 @@
+[Mission]
+MissionNumber=1
+nnWiingCo
+no equals here[Teams]
+TeamsInMission=2
+[HumanTeam]
+NumberOfWorms=2
+Ammo_Bazooka=3
+DelWorm1_XPo
+Wormÿÿÿÿÿÿÿÿÿÿÿÿÿ1_XPosition=5
+Ammo_Armageddon=1
+[Enviroment]
+LandFile=ok="1"[Teams]
+TeamsInMission=2

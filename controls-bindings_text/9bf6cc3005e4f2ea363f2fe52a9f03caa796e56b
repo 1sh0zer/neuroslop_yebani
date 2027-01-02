@@ -1,0 +1,5 @@
+[menu]
+minimize  = Key#8E
+
+[game]
+open_chat=Key#00
